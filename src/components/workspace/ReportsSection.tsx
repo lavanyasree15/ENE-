@@ -1,0 +1,385 @@
+import { useEffect, useState } from 'react';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { Download, Loader2 } from 'lucide-react';
+import { apiRequest } from '../../lib/api';
+import { formatINR, formatShortDate } from '../../lib/format';
+import type { EventDoc, ReportPayload } from '../../lib/types';
+
+interface ReportsSectionProps {
+  event: EventDoc | null;
+}
+
+export function ReportsSection({ event }: ReportsSectionProps) {
+  const [report, setReport] = useState<ReportPayload | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!event) return;
+    setLoading(true);
+    setError('');
+    apiRequest<ReportPayload>(`/api/events/${event.id}/report`)
+      .then(setReport)
+      .catch((err) => setError(err instanceof Error ? err.message : 'Unable to load report.'))
+      .finally(() => setLoading(false));
+  }, [event?.id]);
+
+  if (!event) {
+    return (
+      <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-10 text-center">
+        <h2 className="font-display text-2xl font-semibold text-[#142B46] mb-2">
+          Complete Event Management Report
+        </h2>
+        <p className="text-sm text-[#142B46]/70">
+          Select an event to preview and download its complete multi-section PDF report.
+        </p>
+      </div>
+    );
+  }
+
+  function downloadPdf() {
+    if (!report) return;
+    const doc = new jsPDF();
+    const getLastY = () =>
+      (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 72;
+
+    // Header Band
+    doc.setFillColor(20, 43, 70);
+    doc.rect(0, 0, 210, 38, 'F');
+    doc.setTextColor(245, 240, 230);
+    doc.setFontSize(19);
+    doc.text('ENE-Repeat Event Management Report', 14, 17);
+    doc.setFontSize(10);
+    doc.setTextColor(142, 214, 209);
+    doc.text(`${report.event.name} · ${report.event.category} · ${report.event.location}`, 14, 26);
+    doc.text(`Generated: ${new Date(report.generatedAt).toLocaleString()}`, 14, 33);
+
+    // Core Summary Metrics
+    doc.setTextColor(20, 43, 70);
+    doc.setFontSize(10.5);
+    doc.text(
+      `Date: ${formatShortDate(report.event.date)}   |   Time: ${report.event.startTime || '—'} to ${report.event.endTime || '—'}   |   Venue: ${report.event.venue}`,
+      14,
+      48
+    );
+    doc.text(
+      `Guests Expected: ${report.event.expectedGuests}   |   RSVP Confirmed: ${report.metrics.acceptedHeadcount}   |   Checked In: ${report.metrics.checkedInCount}`,
+      14,
+      55
+    );
+    doc.text(
+      `Tasks Completed: ${report.metrics.completedTasks}/${report.metrics.totalTasks}   |   Budget: INR ${report.budget.totalBudget.toLocaleString('en-IN')}   |   Avg Rating: ${report.metrics.averageRating || 'N/A'} / 5`,
+      14,
+      62
+    );
+
+    let y = 72;
+
+    // Section 1: Theme & Venue Arrangements
+    if (report.event.dna) {
+      autoTable(doc, {
+        startY: y,
+        head: [['Theme & Creative Identity', 'Details']],
+        body: [
+          ['Theme Name', report.event.dna.themeName],
+          ['Summary', report.event.dna.themeSummary],
+          ['Dress Code', report.event.dna.dressCode],
+          ['Ambience', report.event.dna.ambience],
+          ['Color Palette', report.event.dna.colorPalette.map((c) => `${c.name} (${c.hex})`).join(', ')],
+          ['Decorations', report.event.dna.decorationIdeas.join(' • ')],
+          ...(report.event.dna.venueArrangements?.length
+            ? [['Venue Arrangements', report.event.dna.venueArrangements.join(' • ')]]
+            : []),
+        ],
+        headStyles: { fillColor: [20, 43, 70] },
+        styles: { fontSize: 8.5, cellPadding: 2.5 },
+        columnStyles: { 0: { cellWidth: 42, fontStyle: 'bold' } },
+      });
+      y = getLastY() + 8;
+    }
+
+    // Section 2: Budget Breakdown
+    autoTable(doc, {
+      startY: y,
+      head: [['Budget Category', 'Share %', 'Planned (INR)', 'Actual (INR)']],
+      body: report.budget.allocations.map((a) => [
+        a.category,
+        `${a.percentage}%`,
+        a.plannedAmount.toLocaleString('en-IN'),
+        a.actualAmount.toLocaleString('en-IN'),
+      ]),
+      headStyles: { fillColor: [148, 28, 80] },
+      styles: { fontSize: 8.5 },
+    });
+    y = getLastY() + 8;
+
+    // Section 3: Detailed Run-of-Show Timeline
+    if (report.event.schedulePlan?.slots?.length) {
+      autoTable(doc, {
+        startY: y,
+        head: [['Time', 'Duration', 'Activity', 'Zone', 'Lead']],
+        body: report.event.schedulePlan.slots.map((s) => [s.time, s.duration, s.title, s.zone, s.lead]),
+        headStyles: { fillColor: [44, 126, 121] },
+        styles: { fontSize: 8.2 },
+      });
+      y = getLastY() + 8;
+    }
+
+    // Section 4: Food Menu
+    if (report.event.foodMenu) {
+      const m = report.event.foodMenu;
+      autoTable(doc, {
+        startY: y,
+        head: [[`Food Menu — ${m.dietaryFocus} (Est. INR ${m.estimatedPerPlateINR.toLocaleString('en-IN')}/plate)`, 'Selections']],
+        body: [
+          ['Welcome Drinks', m.welcomeDrinks.join(', ')],
+          ['Starters', m.starters.join(', ')],
+          ['Main Course', m.mainCourse.join(', ')],
+          ['Live Counters', m.liveCounters.join(', ')],
+          ['Desserts', m.desserts.join(', ')],
+        ],
+        headStyles: { fillColor: [20, 43, 70] },
+        styles: { fontSize: 8.2 },
+        columnStyles: { 0: { cellWidth: 48, fontStyle: 'bold' } },
+      });
+      y = getLastY() + 8;
+    }
+
+    // Section 5: Vendors & Equipment
+    if (report.event.resourcePlan) {
+      autoTable(doc, {
+        startY: y,
+        head: [['Vendor Role', 'Scope', 'Book Before', 'Priority', 'Est. INR']],
+        body: report.event.resourcePlan.vendors.map((v) => [
+          v.role,
+          v.scope,
+          v.bookBefore,
+          v.priority,
+          v.estimatedCostINR.toLocaleString('en-IN'),
+        ]),
+        headStyles: { fillColor: [148, 28, 80] },
+        styles: { fontSize: 8 },
+      });
+      y = getLastY() + 8;
+
+      if (report.event.resourcePlan.equipment.length) {
+        autoTable(doc, {
+          startY: y,
+          head: [['Equipment Item', 'Qty', 'Zone', 'Purpose']],
+          body: report.event.resourcePlan.equipment.map((eq) => [eq.item, eq.quantity, eq.zone, eq.purpose]),
+          headStyles: { fillColor: [44, 126, 121] },
+          styles: { fontSize: 8 },
+        });
+        y = getLastY() + 8;
+      }
+    }
+
+    // Section 6: Games & Entertainment
+    if (report.event.entertainmentPlan) {
+      const ep = report.event.entertainmentPlan;
+      autoTable(doc, {
+        startY: y,
+        head: [['Games & Entertainment', 'Timing / Duration', 'Details']],
+        body: [
+          ...ep.icebreakers.map((i) => [`Icebreaker: ${i.name}`, i.duration, i.description]),
+          ...ep.mainActivities.map((a) => [`Activity: ${a.name}`, `${a.duration} (${a.energy})`, a.description]),
+          ...ep.entertainmentIdeas.map((e) => [`Act: ${e.act}`, e.slotTiming, `${e.vibe} (Est. INR ${e.estimatedCostINR.toLocaleString('en-IN')})`]),
+        ],
+        headStyles: { fillColor: [20, 43, 70] },
+        styles: { fontSize: 8 },
+      });
+      y = getLastY() + 8;
+    }
+
+    // Section 7: Organizer Task Allocation List
+    if (report.tasks.length > 0) {
+      autoTable(doc, {
+        startY: y,
+        head: [['Task', 'Phase', 'Assignee', 'Priority', 'Status']],
+        body: report.tasks.slice(0, 25).map((t) => [t.title, t.phase, t.assignee || 'Unassigned', t.priority, t.status]),
+        headStyles: { fillColor: [44, 126, 121] },
+        styles: { fontSize: 8 },
+      });
+      y = getLastY() + 8;
+    }
+
+    // Section 8: Speeches & Sentiment Summary
+    if (report.event.speechesPlan || report.sentiment) {
+      const rows: string[][] = [];
+      if (report.event.speechesPlan) {
+        rows.push([`Opening (${report.event.speechesPlan.language})`, report.event.speechesPlan.openingAnnouncement]);
+        rows.push(['Welcome Speech', report.event.speechesPlan.welcomeSpeech]);
+      }
+      if (report.sentiment) {
+        rows.push([
+          'Guest Sentiment',
+          `${report.sentiment.overallMood} (${report.sentiment.positivePercent}% positive, ${report.sentiment.neutralPercent}% neutral, ${report.sentiment.negativePercent}% negative)`,
+        ]);
+      }
+      autoTable(doc, {
+        startY: y,
+        head: [['Script & Post-Event Notes', 'Summary']],
+        body: rows,
+        headStyles: { fillColor: [148, 28, 80] },
+        styles: { fontSize: 8 },
+        columnStyles: { 0: { cellWidth: 44, fontStyle: 'bold' } },
+      });
+    }
+
+    const safe = report.event.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32) || 'event';
+    doc.save(`${safe}-complete-management-report.pdf`);
+  }
+
+  const mealEntries = Object.entries(report?.guestMealCounts || {});
+  const includedCount = [
+    Boolean(report?.event.dna),
+    Boolean(report?.event.schedulePlan),
+    Boolean(report?.event.foodMenu),
+    Boolean(report?.event.resourcePlan),
+    Boolean(report?.event.entertainmentPlan),
+    Boolean(report?.event.speechesPlan),
+    Boolean(report?.tasks.length),
+    Boolean(report?.sentiment),
+  ].filter(Boolean).length;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium text-[#2C7E79] mb-1">
+            {event.name} · {includedCount} sections ready for PDF export
+          </p>
+          <h1 className="font-display text-3xl font-semibold text-[#142B46] tracking-tight">
+            Complete Event Management Report
+          </h1>
+        </div>
+        <button
+          type="button"
+          onClick={downloadPdf}
+          disabled={!report}
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#142B46] text-[#F5F0E6] text-xs font-semibold hover:bg-[#1E3B5E] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+        >
+          <Download className="w-4 h-4" />
+          Download Complete PDF Report
+        </button>
+      </div>
+
+      {error && <div className="p-3.5 rounded-lg bg-[#FCE8E6] text-sm text-[#A50E0E]">{error}</div>}
+      {loading && <div className="py-16 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-[#142B46]" /></div>}
+
+      {report && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-5">
+              <p className="text-xs text-[#142B46]/60">Planned Budget</p>
+              <p className="font-mono tabular-nums text-xl font-semibold text-[#142B46] mt-1">
+                {formatINR(report.budget.totalBudget)}
+              </p>
+            </div>
+            <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-5">
+              <p className="text-xs text-[#142B46]/60">Actual Recorded</p>
+              <p className="font-mono tabular-nums text-xl font-semibold text-[#B57B27] mt-1">
+                {formatINR(report.budget.actualTotal)}
+              </p>
+            </div>
+            <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-5">
+              <p className="text-xs text-[#142B46]/60">Guest Check-In</p>
+              <p className="font-mono tabular-nums text-xl font-semibold text-[#2C7E79] mt-1">
+                {report.metrics.checkedInCount} / {report.metrics.acceptedHeadcount}
+              </p>
+            </div>
+            <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-5">
+              <p className="text-xs text-[#142B46]/60">Tasks & Rating</p>
+              <p className="font-mono tabular-nums text-xl font-semibold text-[#142B46] mt-1">
+                {report.metrics.completedTasks}/{report.metrics.totalTasks} · {report.metrics.averageRating || '—'}★
+              </p>
+            </div>
+          </div>
+
+          {/* Section Readiness Checklist */}
+          <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-5">
+            <h2 className="font-display text-base font-semibold text-[#142B46] mb-3">
+              Included Report Sections
+            </h2>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+              {[
+                { label: 'Theme & Venue Layout', ready: Boolean(report.event.dna) },
+                { label: 'Budget Breakdown', ready: true },
+                { label: 'Activity Timeline', ready: Boolean(report.event.schedulePlan?.slots?.length) },
+                { label: 'Food Menu', ready: Boolean(report.event.foodMenu) },
+                { label: 'Vendors & Equipment', ready: Boolean(report.event.resourcePlan) },
+                { label: 'Games & Entertainment', ready: Boolean(report.event.entertainmentPlan) },
+                { label: 'Speeches & Announcements', ready: Boolean(report.event.speechesPlan) },
+                { label: 'Guest Sentiment', ready: Boolean(report.sentiment) },
+              ].map((s) => (
+                <div
+                  key={s.label}
+                  className={`px-3 py-2 rounded-lg border flex items-center justify-between ${
+                    s.ready
+                      ? 'bg-[#CBECE9]/35 border-[#2C7E79]/30 text-[#142B46]'
+                      : 'bg-[#F5F0E6] border-[#142B46]/10 text-[#142B46]/55'
+                  }`}
+                >
+                  <span className="truncate font-medium">{s.label}</span>
+                  <span className="font-mono text-[10px] ml-2">{s.ready ? 'Ready' : 'Pending'}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="lg:col-span-8 bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#142B46]/10 font-display text-base font-semibold text-[#142B46]">
+                Budget Breakdown
+              </div>
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[#142B46]/10 text-[#142B46]/60">
+                    <th className="py-3 px-5">Category</th>
+                    <th className="py-3 px-4 text-right">Share</th>
+                    <th className="py-3 px-4 text-right">Planned</th>
+                    <th className="py-3 px-5 text-right">Actual</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#142B46]/8 font-mono tabular-nums">
+                  {report.budget.allocations.map((a) => (
+                    <tr key={a.category}>
+                      <td className="py-3 px-5 font-sans font-medium text-[#142B46]">{a.category}</td>
+                      <td className="py-3 px-4 text-right">{a.percentage}%</td>
+                      <td className="py-3 px-4 text-right">{formatINR(a.plannedAmount)}</td>
+                      <td className="py-3 px-5 text-right">{formatINR(a.actualAmount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="lg:col-span-4 bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-5">
+              <h3 className="font-display text-base font-semibold text-[#142B46] mb-3">
+                Guest Meal Counts
+              </h3>
+              {mealEntries.length === 0 ? (
+                <p className="text-xs text-[#142B46]/60">No active guest RSVP entries yet.</p>
+              ) : (
+                <ul className="divide-y divide-[#142B46]/8 text-xs">
+                  {mealEntries.map(([meal, count]) => (
+                    <li key={meal} className="py-2.5 flex items-center justify-between">
+                      <span className="font-medium text-[#142B46]">{meal}</span>
+                      <span className="font-mono tabular-nums font-semibold text-[#2C7E79]">{count}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {report.event.foodMenu && (
+                <p className="mt-4 pt-3 border-t border-[#142B46]/10 text-[11px] text-[#142B46]/70">
+                  Est. menu: {formatINR(report.event.foodMenu.estimatedPerPlateINR)}/plate ({report.event.foodMenu.dietaryFocus})
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
