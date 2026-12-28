@@ -18,6 +18,7 @@ import {
 import { callGroqStructuredJson, isGroqConfigured } from '../groq.ts';
 import { createInitialVersionIfMissing } from './DesignVersionService.ts';
 import { hydrateConceptUrls } from './EventDetailsService.ts';
+import { AREA_ORDER, buildInitialPreviewImages } from './ImageGenerationService.ts';
 
 const TEXT_MODEL = 'gemini-helium';
 
@@ -36,25 +37,6 @@ function getAiClient(): GoogleGenAI | null {
     apiKey,
     httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
   });
-}
-
-function emptyImageAssets(): Record<DreamspaceAreaKey, DreamspaceImageAsset> {
-  const now = new Date().toISOString();
-  const make = (area: DreamspaceAreaKey): DreamspaceImageAsset => ({
-    area,
-    label: AREA_LABELS[area],
-    status: 'pending',
-    mode: 'none',
-    labelText: 'Awaiting visualization',
-    updatedAt: now,
-  });
-  return {
-    stage: make('stage'),
-    entrance: make('entrance'),
-    seating: make('seating'),
-    dining: make('dining'),
-    lighting_overall: make('lighting_overall'),
-  };
 }
 
 function buildDefaultStoryboard(
@@ -628,7 +610,7 @@ function buildDeterministicConcepts(event: DreamspaceEventDoc): DreamspaceConcep
       remainingBudget,
       imageGenerationPrompts: buildImagePrompts(event, conceptName, themeDescription, activePalette),
       videoStoryboard: buildDefaultStoryboard(event, conceptName, themeDescription),
-      images: emptyImageAssets(),
+      images: buildInitialPreviewImages(event, idx, conceptName, themeDescription),
       video: {
         status: 'idle',
         mode: 'none',
@@ -855,7 +837,7 @@ export async function generateThreeDecorConcepts(
         remainingBudget,
         imageGenerationPrompts: buildImagePrompts(event, item.concept_name, item.theme_description, palette),
         videoStoryboard: buildDefaultStoryboard(event, item.concept_name, item.theme_description),
-        images: emptyImageAssets(),
+        images: buildInitialPreviewImages(event, idx, item.concept_name, item.theme_description),
         video: {
           status: 'idle',
           mode: 'none',
@@ -914,7 +896,26 @@ export function listConceptsForEvent(eventId: string, userId: string, role: stri
   return db.dreamspaceConcepts
     .filter((c) => c.dreamspaceEventId === eventId)
     .sort((a, b) => a.orderIndex - b.orderIndex)
-    .map(hydrateConceptUrls);
+    .map((concept) => {
+      const hydrated = hydrateConceptUrls(concept);
+      const fallback = buildInitialPreviewImages(
+        event,
+        hydrated.orderIndex,
+        hydrated.conceptName,
+        hydrated.themeDescription
+      );
+      const images = { ...hydrated.images };
+      for (const area of AREA_ORDER) {
+        if (
+          !images[area]?.url ||
+          images[area]?.status === 'pending' ||
+          (images[area]?.mode === 'demo' && !images[area]?.promptUsed)
+        ) {
+          images[area] = fallback[area];
+        }
+      }
+      return { ...hydrated, images };
+    });
 }
 
 export function selectConcept(conceptId: string, userId: string, role: string): DreamspaceConceptDoc {

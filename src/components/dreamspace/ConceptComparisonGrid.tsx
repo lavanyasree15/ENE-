@@ -78,6 +78,7 @@ export function ConceptComparisonGrid({
                 <img
                   src={imgAsset.url}
                   alt={`${concept.conceptName} — ${imgAsset.label}`}
+                  referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -109,7 +110,7 @@ export function ConceptComparisonGrid({
                         : imgAsset.referenceUsed
                         ? 'AI · Venue Preserved'
                         : 'AI Visualization'
-                      : 'Demo Preview'}
+                      : 'Curated Preview'}
                   </span>
                 )}
               </div>

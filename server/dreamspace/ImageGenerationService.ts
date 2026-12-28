@@ -32,56 +32,56 @@ const AREA_LABELS: Record<DreamspaceAreaKey, string> = {
 const DEMO_FALLBACK_IMAGES: Record<string, Record<DreamspaceAreaKey, string>> = {
   Wedding: {
     stage: '/src/assets/images/wedding_minimal_ivory_1798438435685.jpg',
-    entrance: '/src/assets/images/wedding_gothic_arch_1798438435046.jpg',
+    entrance: '/src/assets/images/entrance_royal_velvet_1798471863841.jpg',
     seating: '/src/assets/images/wedding_pastel_chandelier_1798438436143.jpg',
     dining: '/src/assets/images/wedding_outdoor_dining_1798438439023.jpg',
     lighting_overall: '/src/assets/images/wedding_fairy_canopy_1798438434562.jpg',
   },
   Engagement: {
     stage: '/src/assets/images/wedding_gothic_arch_1798438435046.jpg',
-    entrance: '/src/assets/images/wedding_pastel_chandelier_1798438436143.jpg',
+    entrance: '/src/assets/images/entrance_wisteria_tunnel_1798471865277.jpg',
     seating: '/src/assets/images/wedding_minimal_ivory_1798438435685.jpg',
     dining: '/src/assets/images/wedding_outdoor_dining_1798438439023.jpg',
     lighting_overall: '/src/assets/images/wedding_fairy_canopy_1798438434562.jpg',
   },
   Birthday: {
-    stage: '/src/assets/images/hero_land_birthday_table_1798034060888.jpg',
-    entrance: '/src/assets/images/white_farewell_soiree_1798031855519.jpg',
-    seating: '/src/assets/images/white_hero_garden_gala_1798031854088.jpg',
-    dining: '/src/assets/images/wedding_outdoor_dining_1798438439023.jpg',
-    lighting_overall: '/src/assets/images/wedding_fairy_canopy_1798438434562.jpg',
+    stage: '/src/assets/images/birthday_pastel_rainbow_1798471535199.jpg',
+    entrance: '/src/assets/images/entrance_fest_creative_1798471865787.jpg',
+    seating: '/src/assets/images/birthday_boho_gold_1798471536750.jpg',
+    dining: '/src/assets/images/birthday_garden_dining_1798471539500.jpg',
+    lighting_overall: '/src/assets/images/birthday_purple_disco_1798471537805.jpg',
   },
   'College Fest': {
     stage: '/src/assets/images/fest_concert_stage_1798437781942.jpg',
-    entrance: '/src/assets/images/fest_ribbon_entrance_1798437781771.jpg',
+    entrance: '/src/assets/images/entrance_fest_creative_1798471865787.jpg',
     seating: '/src/assets/images/fest_canopy_seating_1798437782065.jpg',
     dining: '/src/assets/images/fest_bazaar_courtyard_1798437783546.jpg',
     lighting_overall: '/src/assets/images/fest_cultural_lighting_1798437783667.jpg',
   },
   Farewell: {
     stage: '/src/assets/images/white_farewell_soiree_1798031855519.jpg',
-    entrance: '/src/assets/images/white_hero_garden_gala_1798031854088.jpg',
+    entrance: '/src/assets/images/entrance_wisteria_tunnel_1798471865277.jpg',
     seating: '/src/assets/images/white_rooftop_soiree_1798031857211.jpg',
     dining: '/src/assets/images/wedding_outdoor_dining_1798438439023.jpg',
     lighting_overall: '/src/assets/images/wedding_fairy_canopy_1798438434562.jpg',
   },
   'Corporate Event': {
     stage: '/src/assets/images/white_rooftop_soiree_1798031857211.jpg',
-    entrance: '/src/assets/images/white_hero_garden_gala_1798031854088.jpg',
+    entrance: '/src/assets/images/entrance_white_modern_1798471867381.jpg',
     seating: '/src/assets/images/white_college_fest_gala_1798031856775.jpg',
     dining: '/src/assets/images/wedding_outdoor_dining_1798438439023.jpg',
     lighting_overall: '/src/assets/images/wedding_fairy_canopy_1798438434562.jpg',
   },
   Conference: {
     stage: '/src/assets/images/white_rooftop_soiree_1798031857211.jpg',
-    entrance: '/src/assets/images/white_college_fest_gala_1798031856775.jpg',
+    entrance: '/src/assets/images/entrance_white_modern_1798471867381.jpg',
     seating: '/src/assets/images/white_hero_wedding_courtyard_1798031854642.jpg',
     dining: '/src/assets/images/white_hero_waterfront_dinner_1798031856837.jpg',
     lighting_overall: '/src/assets/images/white_rooftop_soiree_1798031857211.jpg',
   },
   Other: {
     stage: '/src/assets/images/fest_cultural_lighting_1798437783667.jpg',
-    entrance: '/src/assets/images/fest_ribbon_entrance_1798437781771.jpg',
+    entrance: '/src/assets/images/entrance_south_indian_1798471863673.jpg',
     seating: '/src/assets/images/fest_canopy_seating_1798437782065.jpg',
     dining: '/src/assets/images/fest_bazaar_courtyard_1798437783546.jpg',
     lighting_overall: '/src/assets/images/fest_concert_stage_1798437781942.jpg',
@@ -91,21 +91,21 @@ const DEMO_FALLBACK_IMAGES: Record<string, Record<DreamspaceAreaKey, string>> = 
 const COLLEGE_FEST_CONCEPT_SETS: Array<Record<DreamspaceAreaKey, string>> = [
   {
     stage: '/src/assets/images/fest_concert_stage_1798437781942.jpg',
-    entrance: '/src/assets/images/fest_ribbon_entrance_1798437781771.jpg',
+    entrance: '/src/assets/images/entrance_fest_creative_1798471865787.jpg',
     seating: '/src/assets/images/fest_canopy_seating_1798437782065.jpg',
     dining: '/src/assets/images/fest_bazaar_courtyard_1798437783546.jpg',
     lighting_overall: '/src/assets/images/fest_concert_stage_1798437781942.jpg',
   },
   {
     stage: '/src/assets/images/fest_bazaar_courtyard_1798437783546.jpg',
-    entrance: '/src/assets/images/fest_canopy_seating_1798437782065.jpg',
-    seating: '/src/assets/images/fest_ribbon_entrance_1798437781771.jpg',
+    entrance: '/src/assets/images/fest_ribbon_entrance_1798437781771.jpg',
+    seating: '/src/assets/images/fest_canopy_seating_1798437782065.jpg',
     dining: '/src/assets/images/fest_bazaar_courtyard_1798437783546.jpg',
     lighting_overall: '/src/assets/images/fest_cultural_lighting_1798437783667.jpg',
   },
   {
     stage: '/src/assets/images/fest_cultural_lighting_1798437783667.jpg',
-    entrance: '/src/assets/images/fest_ribbon_entrance_1798437781771.jpg',
+    entrance: '/src/assets/images/entrance_white_modern_1798471867381.jpg',
     seating: '/src/assets/images/fest_cultural_lighting_1798437783667.jpg',
     dining: '/src/assets/images/fest_canopy_seating_1798437782065.jpg',
     lighting_overall: '/src/assets/images/fest_concert_stage_1798437781942.jpg',
@@ -115,26 +115,140 @@ const COLLEGE_FEST_CONCEPT_SETS: Array<Record<DreamspaceAreaKey, string>> = [
 const WEDDING_CONCEPT_SETS: Array<Record<DreamspaceAreaKey, string>> = [
   {
     stage: '/src/assets/images/wedding_minimal_ivory_1798438435685.jpg',
-    entrance: '/src/assets/images/wedding_gothic_arch_1798438435046.jpg',
+    entrance: '/src/assets/images/entrance_boho_pampas_1798471864392.jpg',
     seating: '/src/assets/images/wedding_minimal_ivory_1798438435685.jpg',
     dining: '/src/assets/images/wedding_outdoor_dining_1798438439023.jpg',
     lighting_overall: '/src/assets/images/wedding_fairy_canopy_1798438434562.jpg',
   },
   {
     stage: '/src/assets/images/wedding_gothic_arch_1798438435046.jpg',
-    entrance: '/src/assets/images/wedding_pastel_chandelier_1798438436143.jpg',
+    entrance: '/src/assets/images/entrance_wisteria_tunnel_1798471865277.jpg',
     seating: '/src/assets/images/wedding_pastel_chandelier_1798438436143.jpg',
     dining: '/src/assets/images/wedding_outdoor_dining_1798438439023.jpg',
     lighting_overall: '/src/assets/images/wedding_fairy_canopy_1798438434562.jpg',
   },
   {
     stage: '/src/assets/images/wedding_royal_red_1798438437852.jpg',
-    entrance: '/src/assets/images/wedding_royal_red_1798438437852.jpg',
+    entrance: '/src/assets/images/entrance_royal_velvet_1798471863841.jpg',
     seating: '/src/assets/images/wedding_pastel_chandelier_1798438436143.jpg',
     dining: '/src/assets/images/wedding_outdoor_dining_1798438439023.jpg',
     lighting_overall: '/src/assets/images/wedding_fairy_canopy_1798438434562.jpg',
   },
 ];
+
+const BIRTHDAY_CONCEPT_SETS: Array<Record<DreamspaceAreaKey, string>> = [
+  {
+    stage: '/src/assets/images/birthday_boho_gold_1798471536750.jpg',
+    entrance: '/src/assets/images/entrance_boho_pampas_1798471864392.jpg',
+    seating: '/src/assets/images/birthday_white_silver_1798471538500.jpg',
+    dining: '/src/assets/images/hero_land_birthday_table_1798034060888.jpg',
+    lighting_overall: '/src/assets/images/birthday_boho_gold_1798471536750.jpg',
+  },
+  {
+    stage: '/src/assets/images/birthday_pastel_rainbow_1798471535199.jpg',
+    entrance: '/src/assets/images/entrance_fest_creative_1798471865787.jpg',
+    seating: '/src/assets/images/birthday_pastel_rainbow_1798471535199.jpg',
+    dining: '/src/assets/images/birthday_garden_dining_1798471539500.jpg',
+    lighting_overall: '/src/assets/images/birthday_white_silver_1798471538500.jpg',
+  },
+  {
+    stage: '/src/assets/images/birthday_purple_disco_1798471537805.jpg',
+    entrance: '/src/assets/images/entrance_royal_velvet_1798471863841.jpg',
+    seating: '/src/assets/images/birthday_black_gold_1798471539330.jpg',
+    dining: '/src/assets/images/birthday_garden_dining_1798471539500.jpg',
+    lighting_overall: '/src/assets/images/birthday_purple_disco_1798471537805.jpg',
+  },
+];
+
+const GENERAL_CONCEPT_SETS: Array<Record<DreamspaceAreaKey, string>> = [
+  {
+    stage: '/src/assets/images/white_farewell_soiree_1798031855519.jpg',
+    entrance: '/src/assets/images/entrance_white_modern_1798471867381.jpg',
+    seating: '/src/assets/images/white_hero_garden_gala_1798031854088.jpg',
+    dining: '/src/assets/images/white_hero_waterfront_dinner_1798031856837.jpg',
+    lighting_overall: '/src/assets/images/wedding_fairy_canopy_1798438434562.jpg',
+  },
+  {
+    stage: '/src/assets/images/white_rooftop_soiree_1798031857211.jpg',
+    entrance: '/src/assets/images/entrance_boho_pampas_1798471864392.jpg',
+    seating: '/src/assets/images/white_hero_wedding_courtyard_1798031854642.jpg',
+    dining: '/src/assets/images/wedding_outdoor_dining_1798438439023.jpg',
+    lighting_overall: '/src/assets/images/white_rooftop_soiree_1798031857211.jpg',
+  },
+  {
+    stage: '/src/assets/images/white_college_fest_gala_1798031856775.jpg',
+    entrance: '/src/assets/images/entrance_wisteria_tunnel_1798471865277.jpg',
+    seating: '/src/assets/images/white_farewell_soiree_1798031855519.jpg',
+    dining: '/src/assets/images/fest_bazaar_courtyard_1798437783546.jpg',
+    lighting_overall: '/src/assets/images/entrance_royal_velvet_1798471863841.jpg',
+  },
+];
+
+const BIRTHDAY_STAGE_POOL: string[] = [
+  '/src/assets/images/birthday_white_silver_1798471538500.jpg',
+  '/src/assets/images/birthday_boho_gold_1798471536750.jpg',
+  '/src/assets/images/birthday_pastel_rainbow_1798471535199.jpg',
+  '/src/assets/images/birthday_purple_disco_1798471537805.jpg',
+  '/src/assets/images/birthday_black_gold_1798471539330.jpg',
+  '/src/assets/images/birthday_garden_dining_1798471539500.jpg',
+  '/src/assets/images/hero_land_birthday_table_1798034060888.jpg',
+];
+
+const WEDDING_STAGE_POOL: string[] = [
+  '/src/assets/images/wedding_minimal_ivory_1798438435685.jpg',
+  '/src/assets/images/wedding_gothic_arch_1798438435046.jpg',
+  '/src/assets/images/wedding_royal_red_1798438437852.jpg',
+  '/src/assets/images/wedding_pastel_chandelier_1798438436143.jpg',
+  '/src/assets/images/wedding_fairy_canopy_1798438434562.jpg',
+  '/src/assets/images/wedding_outdoor_dining_1798438439023.jpg',
+];
+
+const FEST_STAGE_POOL: string[] = [
+  '/src/assets/images/fest_concert_stage_1798437781942.jpg',
+  '/src/assets/images/fest_bazaar_courtyard_1798437783546.jpg',
+  '/src/assets/images/fest_cultural_lighting_1798437783667.jpg',
+  '/src/assets/images/fest_canopy_seating_1798437782065.jpg',
+  '/src/assets/images/fest_ribbon_entrance_1798437781771.jpg',
+];
+
+const BIRTHDAY_ENTRANCE_POOL: string[] = [
+  '/src/assets/images/entrance_fest_creative_1798471865787.jpg',
+  '/src/assets/images/entrance_boho_pampas_1798471864392.jpg',
+  '/src/assets/images/entrance_royal_velvet_1798471863841.jpg',
+  '/src/assets/images/entrance_wisteria_tunnel_1798471865277.jpg',
+  '/src/assets/images/entrance_white_modern_1798471867381.jpg',
+  '/src/assets/images/entrance_south_indian_1798471863673.jpg',
+];
+
+const WEDDING_ENTRANCE_POOL: string[] = [
+  '/src/assets/images/entrance_boho_pampas_1798471864392.jpg',
+  '/src/assets/images/entrance_wisteria_tunnel_1798471865277.jpg',
+  '/src/assets/images/entrance_royal_velvet_1798471863841.jpg',
+  '/src/assets/images/entrance_south_indian_1798471863673.jpg',
+  '/src/assets/images/entrance_white_modern_1798471867381.jpg',
+];
+
+const FEST_ENTRANCE_POOL: string[] = [
+  '/src/assets/images/entrance_fest_creative_1798471865787.jpg',
+  '/src/assets/images/fest_ribbon_entrance_1798437781771.jpg',
+  '/src/assets/images/entrance_white_modern_1798471867381.jpg',
+  '/src/assets/images/entrance_boho_pampas_1798471864392.jpg',
+];
+
+const GENERAL_ENTRANCE_POOL: string[] = [
+  '/src/assets/images/entrance_white_modern_1798471867381.jpg',
+  '/src/assets/images/entrance_boho_pampas_1798471864392.jpg',
+  '/src/assets/images/entrance_wisteria_tunnel_1798471865277.jpg',
+  '/src/assets/images/entrance_royal_velvet_1798471863841.jpg',
+  '/src/assets/images/entrance_south_indian_1798471863673.jpg',
+  '/src/assets/images/entrance_fest_creative_1798471865787.jpg',
+];
+
+function pickDistinctFromPool(primary: string, pool: string[], orderIndex: number, exactMatch: boolean): string {
+  if (exactMatch || orderIndex <= 0) return primary;
+  const unique = Array.from(new Set([primary, ...pool]));
+  return unique[orderIndex % unique.length];
+}
 
 function isFestContext(eventType: string, eventName = ''): boolean {
   return (
@@ -143,63 +257,202 @@ function isFestContext(eventType: string, eventName = ''): boolean {
   );
 }
 
-function getDemoImagePath(
+function isBirthdayContext(eventType: string, eventName = ''): boolean {
+  return (
+    eventType === 'Birthday' ||
+    /\b(birthday|bday|milestone|1st|kids party)\b/i.test(`${eventType} ${eventName}`)
+  );
+}
+
+function getEntrancePool(eventType: string, eventName: string): string[] {
+  if (isFestContext(eventType, eventName)) return FEST_ENTRANCE_POOL;
+  if (isBirthdayContext(eventType, eventName)) return BIRTHDAY_ENTRANCE_POOL;
+  if (eventType === 'Wedding' || eventType === 'Engagement' || /wedding|marriage|reception|engagement|mandap/i.test(`${eventType} ${eventName}`)) {
+    return WEDDING_ENTRANCE_POOL;
+  }
+  return GENERAL_ENTRANCE_POOL;
+}
+
+function matchEntranceImage(
+  eventType: string,
+  eventName: string,
+  hint: string,
+  orderIndex: number,
+  exactMatch = false
+): string | null {
+  const combined = `${eventType} ${eventName} ${hint}`.toLowerCase();
+  const pool = getEntrancePool(eventType, eventName);
+
+  // Traditional South Indian / housewarming / pooja entrance cues
+  if (/(south indian|coconut|palm leaf|jasmine|toran|mango leaf|housewarming|gruhapravesam|pooja|bell|banana leaf|temple|traditional home)/i.test(combined)) {
+    return pickDistinctFromPool('/src/assets/images/entrance_south_indian_1798471863673.jpg', pool, orderIndex, exactMatch);
+  }
+  // Royal crimson velvet & Moroccan brass lanterns
+  if (/(velvet|moroccan|crimson|maroon|persian|royal|palace|luxury lobby|brass lantern|grand red)/i.test(hint)) {
+    return pickDistinctFromPool('/src/assets/images/entrance_royal_velvet_1798471863841.jpg', pool, orderIndex, exactMatch);
+  }
+  // Golden wisteria tunnel & red carpet
+  if (/(wisteria|tunnel|edison|red carpet|hanging flower|crystal curtain|chandelier tunnel|walkway lights|fairy tunnel)/i.test(hint)) {
+    return pickDistinctFromPool('/src/assets/images/entrance_wisteria_tunnel_1798471865277.jpg', pool, orderIndex, exactMatch);
+  }
+  // Boho ivory roses & dried pampas arch tunnel
+  if (/(boho|pampas|terracotta|macrame|dried palm|rustic|beige|neutral|ivory arch)/i.test(hint)) {
+    return pickDistinctFromPool('/src/assets/images/entrance_boho_pampas_1798471864392.jpg', pool, orderIndex, exactMatch);
+  }
+  // Modern white minimalist arch with coral/botanical accents
+  if (/(modern|minimal|vip|corporate|white arch|coral|black palm|pavilion|sleek|clean white|contemporary)/i.test(hint)) {
+    return pickDistinctFromPool('/src/assets/images/entrance_white_modern_1798471867381.jpg', pool, orderIndex, exactMatch);
+  }
+  // Vibrant colorful balloon & creative welcome arch
+  if (/(balloon|colorful|colourful|creative|peach|tangerine|turquoise|teal|orange|kids|party|carnival|fest)/i.test(hint)) {
+    return pickDistinctFromPool('/src/assets/images/entrance_fest_creative_1798471865787.jpg', pool, orderIndex, exactMatch);
+  }
+
+  // Fallback by event type + concept slot
+  if (isFestContext(eventType, eventName)) {
+    return COLLEGE_FEST_CONCEPT_SETS[orderIndex % COLLEGE_FEST_CONCEPT_SETS.length].entrance;
+  }
+  if (isBirthdayContext(eventType, eventName)) {
+    return BIRTHDAY_CONCEPT_SETS[orderIndex % BIRTHDAY_CONCEPT_SETS.length].entrance;
+  }
+  if (eventType === 'Wedding' || eventType === 'Engagement' || /wedding|marriage|reception|engagement|mandap/i.test(`${eventType} ${eventName}`)) {
+    return WEDDING_CONCEPT_SETS[orderIndex % WEDDING_CONCEPT_SETS.length].entrance;
+  }
+  return GENERAL_CONCEPT_SETS[orderIndex % GENERAL_CONCEPT_SETS.length].entrance;
+}
+
+export function getDemoImagePath(
   eventType: string,
   area: DreamspaceAreaKey,
   orderIndex: number,
   eventName = '',
-  promptHint = ''
+  promptHint = '',
+  exactMatch = false
 ): string {
   const fest = isFestContext(eventType, eventName);
   const hint = promptHint.toLowerCase();
 
+  // Smart entrance selection across all 6 curated watermark-free entrance portals
+  if (area === 'entrance') {
+    const matchedEntrance = matchEntranceImage(eventType, eventName, hint, orderIndex, exactMatch);
+    if (matchedEntrance) {
+      return matchedEntrance;
+    }
+  }
+
   // Match explicit visual cues in user edits / prompts first for College Fest
   if (fest) {
+    let matched: string | null = null;
     if (/(ribbon|streamer|walkway|draped trees|avenue)/i.test(hint)) {
-      return '/src/assets/images/fest_ribbon_entrance_1798437781771.jpg';
+      matched = '/src/assets/images/fest_ribbon_entrance_1798437781771.jpg';
+    } else if (/(rainbow|radial|multicolor|canopy|umbrella|palm|tent)/i.test(hint)) {
+      matched = '/src/assets/images/fest_canopy_seating_1798437782065.jpg';
+    } else if (/(bazaar|stall|food|bunting|sunset|market|booth|craft)/i.test(hint)) {
+      matched = '/src/assets/images/fest_bazaar_courtyard_1798437783546.jpg';
+    } else if (/(cultural|dance|garba|twilight|fairy|string light|wooden stage|traditional)/i.test(hint)) {
+      matched = '/src/assets/images/fest_cultural_lighting_1798437783667.jpg';
+    } else if (/(concert|truss|spotlight|beam|confetti|dj|band|neon|headliner|arena|mainstage)/i.test(hint)) {
+      matched = '/src/assets/images/fest_concert_stage_1798437781942.jpg';
     }
-    if (/(rainbow|radial|multicolor|canopy|umbrella|palm|tent)/i.test(hint)) {
-      return '/src/assets/images/fest_canopy_seating_1798437782065.jpg';
-    }
-    if (/(bazaar|stall|food|bunting|sunset|market|booth|craft)/i.test(hint)) {
-      return '/src/assets/images/fest_bazaar_courtyard_1798437783546.jpg';
-    }
-    if (/(cultural|dance|garba|twilight|fairy|string light|wooden stage|traditional)/i.test(hint)) {
-      return '/src/assets/images/fest_cultural_lighting_1798437783667.jpg';
-    }
-    if (/(concert|truss|spotlight|beam|confetti|dj|band|neon|headliner|arena|mainstage)/i.test(hint)) {
-      return '/src/assets/images/fest_concert_stage_1798437781942.jpg';
-    }
+    if (matched) return pickDistinctFromPool(matched, FEST_STAGE_POOL, orderIndex, exactMatch);
     const set = COLLEGE_FEST_CONCEPT_SETS[orderIndex % COLLEGE_FEST_CONCEPT_SETS.length];
     return set[area];
   }
 
   // Match explicit wedding style requirements across the 6 distinct curated wedding styles
   if (eventType === 'Wedding' || eventType === 'Engagement' || /wedding|marriage|reception|engagement|mandap/i.test(`${eventType} ${eventName}`)) {
+    let matched: string | null = null;
     if (/(gothic|cathedral|lavender|triple arch|black window|garden arch)/i.test(hint)) {
-      return '/src/assets/images/wedding_gothic_arch_1798438435046.jpg';
+      matched = '/src/assets/images/wedding_gothic_arch_1798438435046.jpg';
+    } else if (/(royal|crimson|red|velvet|heritage|temple|marigold|brass|traditional)/i.test(hint)) {
+      matched = '/src/assets/images/wedding_royal_red_1798438437852.jpg';
+    } else if (/(fairy|starlight|twilight|string light|canopy|night)/i.test(hint)) {
+      matched = '/src/assets/images/wedding_fairy_canopy_1798438434562.jpg';
+    } else if (/(pastel|blush|pink|chandelier|eucalyptus|tent|botanical)/i.test(hint)) {
+      matched = '/src/assets/images/wedding_pastel_chandelier_1798438436143.jpg';
+    } else if (/(dining|table|candle|lantern|banquet|wooden|buffet)/i.test(hint)) {
+      matched = '/src/assets/images/wedding_outdoor_dining_1798438439023.jpg';
+    } else if (/(minimal|ivory|pampas|cream|white|modern|champagne)/i.test(hint)) {
+      matched = '/src/assets/images/wedding_minimal_ivory_1798438435685.jpg';
     }
-    if (/(royal|crimson|red|velvet|heritage|temple|marigold|brass|traditional)/i.test(hint)) {
-      return '/src/assets/images/wedding_royal_red_1798438437852.jpg';
-    }
-    if (/(fairy|starlight|twilight|string light|canopy|night)/i.test(hint)) {
-      return '/src/assets/images/wedding_fairy_canopy_1798438434562.jpg';
-    }
-    if (/(pastel|blush|pink|chandelier|eucalyptus|tent|botanical)/i.test(hint)) {
-      return '/src/assets/images/wedding_pastel_chandelier_1798438436143.jpg';
-    }
-    if (/(dining|table|candle|lantern|banquet|wooden|buffet)/i.test(hint)) {
-      return '/src/assets/images/wedding_outdoor_dining_1798438439023.jpg';
-    }
-    if (/(minimal|ivory|pampas|cream|white|modern|champagne)/i.test(hint)) {
-      return '/src/assets/images/wedding_minimal_ivory_1798438435685.jpg';
-    }
+    if (matched) return pickDistinctFromPool(matched, WEDDING_STAGE_POOL, orderIndex, exactMatch);
     const set = WEDDING_CONCEPT_SETS[orderIndex % WEDDING_CONCEPT_SETS.length];
     return set[area];
   }
 
-  const map = DEMO_FALLBACK_IMAGES[eventType] || DEMO_FALLBACK_IMAGES.Other;
-  return map[area];
+  // Match explicit Birthday style cues across the 6 curated watermark-free Birthday themes
+  if (isBirthdayContext(eventType, eventName)) {
+    let matched: string | null = null;
+    if (/(black|charcoal|glam|luxury|candle|champagne|dark)/i.test(hint)) {
+      matched = '/src/assets/images/birthday_black_gold_1798471539330.jpg';
+    } else if (/(purple|lilac|lavender|turquoise|rose gold|disco|fringe|neon|ombre|sequin|magenta|\bred\b)/i.test(hint)) {
+      matched = '/src/assets/images/birthday_purple_disco_1798471537805.jpg';
+    } else if (/(boho|beige|neutral|caramel|taupe|sand|brown|pampas|palm)/i.test(hint)) {
+      matched = '/src/assets/images/birthday_boho_gold_1798471536750.jpg';
+    } else if (/(white|silver|pearl|minimal|helium|lounge|modern)/i.test(hint)) {
+      matched = '/src/assets/images/birthday_white_silver_1798471538500.jpg';
+    } else if (/(pastel|rainbow|scallop|mint|peach|kids|candy|cute|1st|first)/i.test(hint)) {
+      matched = '/src/assets/images/birthday_pastel_rainbow_1798471535199.jpg';
+    } else if (/(garden|outdoor|dining|table|teal|coral|yellow|bright|paper fan|pergola|colorful|colourful)/i.test(hint)) {
+      matched = '/src/assets/images/birthday_garden_dining_1798471539500.jpg';
+    } else if (/gold/i.test(hint)) {
+      matched = '/src/assets/images/birthday_boho_gold_1798471536750.jpg';
+    }
+    if (matched) return pickDistinctFromPool(matched, BIRTHDAY_STAGE_POOL, orderIndex, exactMatch);
+    const set = BIRTHDAY_CONCEPT_SETS[orderIndex % BIRTHDAY_CONCEPT_SETS.length];
+    return set[area];
+  }
+
+  return GENERAL_CONCEPT_SETS[orderIndex % GENERAL_CONCEPT_SETS.length][area] || (DEMO_FALLBACK_IMAGES[eventType] || DEMO_FALLBACK_IMAGES.Other)[area];
+}
+
+export function buildInitialPreviewImages(
+  event: DreamspaceEventDoc,
+  orderIndex: number,
+  conceptName = '',
+  themeDescription = ''
+): Record<DreamspaceAreaKey, DreamspaceImageAsset> {
+  const now = new Date().toISOString();
+  const hasHf = Boolean(process.env.HF_TOKEN?.trim());
+  const hint = [
+    event.preferences.theme,
+    event.preferences.colors,
+    event.preferences.floralPreferences,
+    event.preferences.lightingStyle,
+    event.preferences.stageBackdrop,
+    event.preferences.styleDirection,
+    conceptName,
+    themeDescription,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const make = (area: DreamspaceAreaKey): DreamspaceImageAsset => ({
+    area,
+    label: AREA_LABELS[area],
+    status: 'ready',
+    mode: 'demo',
+    url: getDemoImagePath(
+      event.eventType,
+      area,
+      orderIndex,
+      event.eventName,
+      area === 'stage' || area === 'entrance' ? hint : ''
+    ),
+    referenceUsed: false,
+    labelText: hasHf
+      ? 'Curated Preview — Click "Generate 5 Visuals" for custom AI render'
+      : 'Curated Preview — Matched to your event & theme',
+    updatedAt: now,
+  });
+
+  return {
+    stage: make('stage'),
+    entrance: make('entrance'),
+    seating: make('seating'),
+    dining: make('dining'),
+    lighting_overall: make('lighting_overall'),
+  };
 }
 
 export const HF_DEFAULT_IMAGE_MODEL = 'black-forest-labs/FLUX.1-schnell';
@@ -445,7 +698,14 @@ export async function generateSingleAreaImage(
     label: AREA_LABELS[area],
     status: 'ready',
     mode: 'demo',
-    url: getDemoImagePath(event.eventType, area, concept.orderIndex, event.eventName, overridePrompt || prompt),
+    url: getDemoImagePath(
+      event.eventType,
+      area,
+      concept.orderIndex,
+      event.eventName,
+      overridePrompt || prompt,
+      Boolean(overridePrompt)
+    ),
     promptUsed: prompt,
     referenceUsed: false,
     labelText: hasHf

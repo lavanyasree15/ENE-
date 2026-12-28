@@ -71,11 +71,6 @@ const NAV_GROUPS: Array<{
     items: [
       { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
       { id: 'events', label: 'Events', icon: CalendarDays },
-    ],
-  },
-  {
-    label: 'AI Planning Studios',
-    items: [
       { id: 'dreamspace', label: 'DreamSpace AI', icon: Layers },
       { id: 'dna', label: 'Vibe Matcher', icon: Wand2 },
       { id: 'experience', label: 'Menu, Vendors & Script', icon: UtensilsCrossed },
