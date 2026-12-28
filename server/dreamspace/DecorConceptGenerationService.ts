@@ -893,6 +893,14 @@ export function listConceptsForEvent(eventId: string, userId: string, role: stri
   if (!event || (event.ownerId !== userId && role !== 'admin')) {
     throw new Error('DreamSpace event not found.');
   }
+  const usedByArea: Record<DreamspaceAreaKey, Set<string>> = {
+    stage: new Set<string>(),
+    entrance: new Set<string>(),
+    seating: new Set<string>(),
+    dining: new Set<string>(),
+    lighting_overall: new Set<string>(),
+  };
+
   return db.dreamspaceConcepts
     .filter((c) => c.dreamspaceEventId === eventId)
     .sort((a, b) => a.orderIndex - b.orderIndex)
@@ -902,16 +910,21 @@ export function listConceptsForEvent(eventId: string, userId: string, role: stri
         event,
         hydrated.orderIndex,
         hydrated.conceptName,
-        hydrated.themeDescription
+        hydrated.themeDescription,
+        usedByArea
       );
       const images = { ...hydrated.images };
       for (const area of AREA_ORDER) {
-        if (
-          !images[area]?.url ||
-          images[area]?.status === 'pending' ||
-          (images[area]?.mode === 'demo' && !images[area]?.promptUsed)
-        ) {
+        const current = images[area];
+        const isLive = current?.mode === 'live' && Boolean(current?.url);
+        const isCustomDemoEdit =
+          current?.mode === 'demo' &&
+          Boolean(current?.labelText?.includes('Custom area edit')) &&
+          Boolean(current?.url);
+        if (!isLive && !isCustomDemoEdit) {
           images[area] = fallback[area];
+        } else if (current?.url) {
+          usedByArea[area].add(current.url);
         }
       }
       return { ...hydrated, images };

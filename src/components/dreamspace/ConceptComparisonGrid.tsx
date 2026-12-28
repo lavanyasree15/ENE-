@@ -49,6 +49,7 @@ export function ConceptComparisonGrid({
   onOpenWalkthrough,
 }: ConceptComparisonGridProps) {
   const [activeAreaByConcept, setActiveAreaByConcept] = useState<Record<string, DreamspaceAreaKey>>({});
+  const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   return (
@@ -57,6 +58,7 @@ export function ConceptComparisonGrid({
         const isSelected = concept.conceptId === selectedConceptId || concept.selected;
         const activeArea = activeAreaByConcept[concept.conceptId] || 'stage';
         const imgAsset = concept.images[activeArea];
+        const hasValidImage = Boolean(imgAsset?.url) && !failedUrls[`${concept.conceptId}:${activeArea}:${imgAsset?.url}`];
         const hasAnyImage = AREA_TABS.some((t) => Boolean(concept.images[t.key]?.url));
         const job = activeJobsByConcept[concept.conceptId];
         const isJobRunning = job && (job.status === 'queued' || job.status === 'running');
@@ -74,23 +76,32 @@ export function ConceptComparisonGrid({
           >
             {/* Visual area header */}
             <div className="relative aspect-[16/10] bg-[#1A1614] overflow-hidden">
-              {imgAsset?.url ? (
+              {hasValidImage && imgAsset?.url ? (
                 <img
+                  key={`${concept.conceptId}-${activeArea}-${imgAsset.url}`}
                   src={imgAsset.url}
                   alt={`${concept.conceptName} — ${imgAsset.label}`}
                   referrerPolicy="no-referrer"
+                  onError={() =>
+                    setFailedUrls((prev) => ({
+                      ...prev,
+                      [`${concept.conceptId}:${activeArea}:${imgAsset.url}`]: true,
+                    }))
+                  }
                   className="w-full h-full object-cover"
                 />
               ) : (
                 <div className="flex flex-col items-center justify-center h-full px-6 text-center text-[#FFFCF4]/75">
                   <Layers className="w-8 h-8 text-[#E6C792] mb-2" />
-                  <p className="text-xs font-medium">Concept {idx + 1} Ready</p>
+                  <p className="text-xs font-medium">
+                    {imgAsset?.label || `Concept ${idx + 1} Ready`}
+                  </p>
                   <p className="text-[11px] text-[#FFFCF4]/55 mt-0.5">
                     Click "Generate 5 Visuals" to render stage, entrance, seating, dining & lighting.
                   </p>
                 </div>
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-[#1A1614]/85 via-transparent to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#1A1614]/85 via-transparent to-transparent pointer-events-none" />
 
               <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
                 <span className="rounded-lg bg-[#1A1614]/85 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#C59E5B]">
@@ -122,23 +133,30 @@ export function ConceptComparisonGrid({
               )}
 
               {/* Area selector pills */}
-              <div className="absolute bottom-2.5 left-2.5 right-2.5 flex gap-1 overflow-x-auto">
-                {AREA_TABS.map((tab) => (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() =>
-                      setActiveAreaByConcept((prev) => ({ ...prev, [concept.conceptId]: tab.key }))
-                    }
-                    className={`rounded-md px-2 py-1 text-[10px] font-semibold whitespace-nowrap transition ${
-                      activeArea === tab.key
-                        ? 'bg-[#FFFCF4] text-[#1A1614]'
-                        : 'bg-[#1A1614]/70 text-[#FFFCF4]/80 hover:bg-[#1A1614]'
-                    }`}
-                  >
-                    {tab.short}
-                  </button>
-                ))}
+              <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+                <div className="flex gap-1 overflow-x-auto">
+                  {AREA_TABS.map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() =>
+                        setActiveAreaByConcept((prev) => ({ ...prev, [concept.conceptId]: tab.key }))
+                      }
+                      className={`rounded-md px-2 py-1 text-[10px] font-semibold whitespace-nowrap transition cursor-pointer ${
+                        activeArea === tab.key
+                          ? 'bg-[#FFFCF4] text-[#1A1614]'
+                          : 'bg-[#1A1614]/70 text-[#FFFCF4]/80 hover:bg-[#1A1614]'
+                      }`}
+                    >
+                      {tab.short}
+                    </button>
+                  ))}
+                </div>
+                {imgAsset?.label && (
+                  <span className="hidden sm:inline-block rounded-md bg-[#1A1614]/75 px-2 py-1 text-[10px] font-medium text-[#E6C792] whitespace-nowrap shrink-0">
+                    {imgAsset.label}
+                  </span>
+                )}
               </div>
             </div>
 

@@ -62,40 +62,26 @@ interface WorkspaceShellProps {
   onLogout: () => void;
 }
 
-const NAV_GROUPS: Array<{
+const NAV_ITEMS: Array<{
+  id: WorkspaceSection;
   label: string;
-  items: Array<{ id: WorkspaceSection; label: string; icon: React.ComponentType<{ className?: string }> }>;
+  icon: React.ComponentType<{ className?: string }>;
 }> = [
-  {
-    label: 'Workspace',
-    items: [
-      { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
-      { id: 'events', label: 'Events', icon: CalendarDays },
-      { id: 'dreamspace', label: 'DreamSpace AI', icon: Layers },
-      { id: 'dna', label: 'Vibe Matcher', icon: Wand2 },
-      { id: 'experience', label: 'Menu, Vendors & Script', icon: UtensilsCrossed },
-      { id: 'voice', label: 'Voice Planner', icon: Mic },
-      { id: 'surprise', label: 'Surprise Me', icon: Sparkles },
-      { id: 'posters', label: 'Poster Studio', icon: ImageIcon },
-    ],
-  },
-  {
-    label: 'Budget & Readiness',
-    items: [
-      { id: 'budget', label: 'Budget Slider', icon: SlidersHorizontal },
-      { id: 'simulator', label: 'What-If Simulator', icon: Gauge },
-      { id: 'emergency', label: 'Emergency Plan', icon: ShieldAlert },
-    ],
-  },
-  {
-    label: 'Operations',
-    items: [
-      { id: 'tasks', label: 'Schedule & Tasks', icon: CheckSquare },
-      { id: 'guests', label: 'Guests & Check-In', icon: Users },
-      { id: 'reviews', label: 'Reviews & Sentiment', icon: MessageSquareQuote },
-      { id: 'reports', label: 'Reports (PDF)', icon: FileText },
-    ],
-  },
+  { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'events', label: 'Events', icon: CalendarDays },
+  { id: 'dreamspace', label: 'DreamSpace AI', icon: Layers },
+  { id: 'dna', label: 'Vibe Matcher', icon: Wand2 },
+  { id: 'experience', label: 'Menu, Vendors & Script', icon: UtensilsCrossed },
+  { id: 'voice', label: 'Voice Planner', icon: Mic },
+  { id: 'surprise', label: 'Surprise Me', icon: Sparkles },
+  { id: 'posters', label: 'Poster Studio', icon: ImageIcon },
+  { id: 'budget', label: 'Budget Slider', icon: SlidersHorizontal },
+  { id: 'simulator', label: 'What-If Simulator', icon: Gauge },
+  { id: 'emergency', label: 'Emergency Plan', icon: ShieldAlert },
+  { id: 'tasks', label: 'Schedule & Tasks', icon: CheckSquare },
+  { id: 'guests', label: 'Guests & Check-In', icon: Users },
+  { id: 'reviews', label: 'Reviews & Sentiment', icon: MessageSquareQuote },
+  { id: 'reports', label: 'Reports (PDF)', icon: FileText },
 ];
 
 export function WorkspaceShell({
@@ -326,66 +312,56 @@ export function WorkspaceShell({
         </div>
       )}
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-        {NAV_GROUPS.map((group) => (
-          <div key={group.label}>
-            <p className="px-2.5 text-[11px] font-medium text-[#1A1614]/50 mb-1.5">
-              {group.label}
-            </p>
-            <div className="space-y-0.5">
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                const active = section === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => navigate(item.id)}
-                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-colors text-left cursor-pointer ${
-                      active
-                        ? 'bg-[#F7E8EE]/75 text-[#1A1614] font-semibold'
-                        : 'text-[#1A1614]/75 font-medium hover:bg-[#FFFCF4] hover:text-[#1A1614]'
-                    }`}
-                  >
-                    <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#941C50]' : 'text-[#1A1614]/55'}`} />
-                    <span className="truncate">{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-
-        <div>
-          <p className="px-2.5 text-[11px] font-medium text-[#1A1614]/50 mb-1.5">Account</p>
-          <div className="space-y-0.5">
-            <button
-              type="button"
-              onClick={() => navigate('profile')}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
-                section === 'profile'
-                  ? 'bg-[#F7E8EE]/75 text-[#1A1614] font-semibold'
-                  : 'text-[#1A1614]/75 font-medium hover:bg-[#FFFCF4] hover:text-[#1A1614]'
-              }`}
-            >
-              <UserCircle2 className={`w-4 h-4 shrink-0 ${section === 'profile' ? 'text-[#941C50]' : 'text-[#1A1614]/55'}`} />
-              <span>Profile Settings</span>
-            </button>
-            {user.role === 'admin' && (
+      <nav className="flex-1 overflow-y-auto px-3 py-3">
+        <div className="space-y-0.5">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = section === item.id;
+            return (
               <button
+                key={item.id}
                 type="button"
-                onClick={() => navigate('admin')}
-                className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
-                  section === 'admin'
+                onClick={() => navigate(item.id)}
+                className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-colors text-left cursor-pointer ${
+                  active
                     ? 'bg-[#F7E8EE]/75 text-[#1A1614] font-semibold'
-                    : 'text-[#941C50] font-medium hover:bg-[#FFFCF4]'
+                    : 'text-[#1A1614]/75 font-medium hover:bg-[#FFFCF4] hover:text-[#1A1614]'
                 }`}
               >
-                <ShieldCheck className="w-4 h-4 shrink-0" />
-                <span>Admin Console</span>
+                <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#941C50]' : 'text-[#1A1614]/55'}`} />
+                <span className="truncate">{item.label}</span>
               </button>
-            )}
-          </div>
+            );
+          })}
+        </div>
+
+        <div className="mt-3 pt-3 border-t border-[#1A1614]/10 space-y-0.5">
+          <button
+            type="button"
+            onClick={() => navigate('profile')}
+            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
+              section === 'profile'
+                ? 'bg-[#F7E8EE]/75 text-[#1A1614] font-semibold'
+                : 'text-[#1A1614]/75 font-medium hover:bg-[#FFFCF4] hover:text-[#1A1614]'
+            }`}
+          >
+            <UserCircle2 className={`w-4 h-4 shrink-0 ${section === 'profile' ? 'text-[#941C50]' : 'text-[#1A1614]/55'}`} />
+            <span>Profile Settings</span>
+          </button>
+          {user.role === 'admin' && (
+            <button
+              type="button"
+              onClick={() => navigate('admin')}
+              className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
+                section === 'admin'
+                  ? 'bg-[#F7E8EE]/75 text-[#1A1614] font-semibold'
+                  : 'text-[#941C50] font-medium hover:bg-[#FFFCF4]'
+              }`}
+            >
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>Admin Console</span>
+            </button>
+          )}
         </div>
       </nav>
 
