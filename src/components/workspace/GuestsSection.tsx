@@ -26,9 +26,9 @@ export function GuestsSection({ event, guests, onGuestsChange }: GuestsSectionPr
 
   if (!event) {
     return (
-      <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-10 text-center">
-        <h2 className="font-display text-2xl font-semibold text-[#142B46] mb-2">Guest Management & QR Check-In</h2>
-        <p className="text-sm text-[#142B46]/70">Select an event to manage invites, RSVPs, and entry passes.</p>
+      <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-10 text-center">
+        <h2 className="font-display text-2xl font-semibold text-[#1A1614] mb-2">Guest Management & QR Check-In</h2>
+        <p className="text-sm text-[#1A1614]/70">Select an event to manage invites, RSVPs, and entry passes.</p>
       </div>
     );
   }
@@ -63,7 +63,7 @@ export function GuestsSection({ event, guests, onGuestsChange }: GuestsSectionPr
     const url = await QRCode.toDataURL(guest.inviteToken, {
       width: 240,
       margin: 2,
-      color: { dark: '#142B46', light: '#FCF9F4' },
+      color: { dark: '#1A1614', light: '#FFFFFF' },
     });
     setQrGuest({ guest, url });
   }
@@ -139,8 +139,8 @@ export function GuestsSection({ event, guests, onGuestsChange }: GuestsSectionPr
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[#2C7E79] mb-1">{event.name}</p>
-          <h1 className="font-display text-3xl font-semibold text-[#142B46] tracking-tight">
+          <p className="text-xs font-medium text-[#941C50] mb-1">{event.name}</p>
+          <h1 className="font-display text-3xl font-semibold text-[#1A1614] tracking-tight">
             Guests & QR Check-In
           </h1>
         </div>
@@ -149,7 +149,7 @@ export function GuestsSection({ event, guests, onGuestsChange }: GuestsSectionPr
             aria-label="Number of guests to suggest"
             value={suggestCount}
             onChange={(e) => setSuggestCount(Number(e.target.value))}
-            className="px-2.5 py-2 rounded-lg bg-[#FCF9F4] border border-[#142B46]/20 text-xs"
+            className="px-2.5 py-2 rounded-lg bg-[#FFFFFF] border border-[#1A1614]/20 text-xs"
           >
             <option value={6}>6 guests</option>
             <option value={10}>10 guests</option>
@@ -159,7 +159,7 @@ export function GuestsSection({ event, guests, onGuestsChange }: GuestsSectionPr
             type="button"
             onClick={handleGenerateGuests}
             disabled={generatingGuests}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E6A64C] text-[#0E1F33] text-xs font-semibold hover:bg-[#edb462] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#C59E5B] text-[#14100F] text-xs font-semibold hover:bg-[#D6B06E] disabled:opacity-60 whitespace-nowrap cursor-pointer"
           >
             {generatingGuests ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
             AI Generate Guest List
@@ -169,46 +169,46 @@ export function GuestsSection({ event, guests, onGuestsChange }: GuestsSectionPr
 
       {/* RSVP Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-4">
-          <p className="text-xs text-[#142B46]/60">Confirmed Headcount</p>
-          <p className="font-mono tabular-nums text-2xl font-semibold text-[#2C7E79] mt-1">{accepted}</p>
+        <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-4">
+          <p className="text-xs text-[#1A1614]/60">Confirmed Headcount</p>
+          <p className="font-mono tabular-nums text-2xl font-semibold text-[#941C50] mt-1">{accepted}</p>
         </div>
-        <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-4">
-          <p className="text-xs text-[#142B46]/60">Checked In</p>
-          <p className="font-mono tabular-nums text-2xl font-semibold text-[#142B46] mt-1">{checkedIn}</p>
+        <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-4">
+          <p className="text-xs text-[#1A1614]/60">Checked In</p>
+          <p className="font-mono tabular-nums text-2xl font-semibold text-[#1A1614] mt-1">{checkedIn}</p>
         </div>
-        <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-4">
-          <p className="text-xs text-[#142B46]/60">Maybe</p>
-          <p className="font-mono tabular-nums text-2xl font-semibold text-[#B57B27] mt-1">{maybe}</p>
+        <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-4">
+          <p className="text-xs text-[#1A1614]/60">Maybe</p>
+          <p className="font-mono tabular-nums text-2xl font-semibold text-[#9E7434] mt-1">{maybe}</p>
         </div>
-        <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-4">
-          <p className="text-xs text-[#142B46]/60">Declined</p>
-          <p className="font-mono tabular-nums text-2xl font-semibold text-[#142B46]/60 mt-1">{declined}</p>
+        <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-4">
+          <p className="text-xs text-[#1A1614]/60">Declined</p>
+          <p className="font-mono tabular-nums text-2xl font-semibold text-[#1A1614]/60 mt-1">{declined}</p>
         </div>
       </div>
 
       {error && <div className="p-3.5 rounded-lg bg-[#FCE8E6] text-sm text-[#A50E0E]">{error}</div>}
-      {checkInMsg && <div className="p-3.5 rounded-lg bg-[#CBECE9]/50 text-sm text-[#142B46]">{checkInMsg}</div>}
+      {checkInMsg && <div className="p-3.5 rounded-lg bg-[#F7E8EE]/50 text-sm text-[#1A1614]">{checkInMsg}</div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Add Guest */}
-        <form onSubmit={handleAddGuest} className="lg:col-span-8 bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-5 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+        <form onSubmit={handleAddGuest} className="lg:col-span-8 bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-5 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
           <div>
-            <label className="block text-xs font-medium text-[#142B46]/75 mb-1">Guest Name</label>
-            <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Meera Nair" className="w-full px-3 py-2 rounded-lg bg-[#F5F0E6] border border-[#142B46]/20 text-sm" />
+            <label className="block text-xs font-medium text-[#1A1614]/75 mb-1">Guest Name</label>
+            <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Meera Nair" className="w-full px-3 py-2 rounded-lg bg-[#FFFCF4] border border-[#1A1614]/20 text-sm" />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#142B46]/75 mb-1">Email</label>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Optional" className="w-full px-3 py-2 rounded-lg bg-[#F5F0E6] border border-[#142B46]/20 text-sm" />
+            <label className="block text-xs font-medium text-[#1A1614]/75 mb-1">Email</label>
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Optional" className="w-full px-3 py-2 rounded-lg bg-[#FFFCF4] border border-[#1A1614]/20 text-sm" />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#142B46]/75 mb-1">Group</label>
-            <input value={group} onChange={(e) => setGroup(e.target.value)} placeholder="VIP / Faculty" className="w-full px-3 py-2 rounded-lg bg-[#F5F0E6] border border-[#142B46]/20 text-sm" />
+            <label className="block text-xs font-medium text-[#1A1614]/75 mb-1">Group</label>
+            <input value={group} onChange={(e) => setGroup(e.target.value)} placeholder="VIP / Faculty" className="w-full px-3 py-2 rounded-lg bg-[#FFFCF4] border border-[#1A1614]/20 text-sm" />
           </div>
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg bg-[#142B46] text-[#F5F0E6] text-xs font-semibold hover:bg-[#1E3B5E] cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg bg-[#1A1614] text-[#FFFCF4] text-xs font-semibold hover:bg-[#2E2724] cursor-pointer"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
             Add Guest
@@ -216,8 +216,8 @@ export function GuestsSection({ event, guests, onGuestsChange }: GuestsSectionPr
         </form>
 
         {/* QR Pass Code Check-In */}
-        <form onSubmit={handleCheckInCode} className="lg:col-span-4 bg-[#142B46] text-[#F5F0E6] rounded-xl p-5 flex flex-col justify-between gap-3">
-          <label htmlFor="qr-code-input" className="text-xs font-medium text-[#8ED6D1] flex items-center gap-1.5">
+        <form onSubmit={handleCheckInCode} className="lg:col-span-4 bg-[#1A1614] text-[#FFFCF4] rounded-xl p-5 flex flex-col justify-between gap-3">
+          <label htmlFor="qr-code-input" className="text-xs font-medium text-[#E6C792] flex items-center gap-1.5">
             <ScanLine className="w-4 h-4" />
             Desk Check-In by Pass Code
           </label>
@@ -227,11 +227,11 @@ export function GuestsSection({ event, guests, onGuestsChange }: GuestsSectionPr
               value={scanCode}
               onChange={(e) => setScanCode(e.target.value)}
               placeholder="Paste QR pass code"
-              className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-[#0E1F33] border border-[#F5F0E6]/20 text-xs font-mono text-white"
+              className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-[#14100F] border border-[#FFFCF4]/20 text-xs font-mono text-white"
             />
             <button
               type="submit"
-              className="px-3.5 py-2 rounded-lg bg-[#E6A64C] text-[#0E1F33] text-xs font-semibold whitespace-nowrap cursor-pointer"
+              className="px-3.5 py-2 rounded-lg bg-[#C59E5B] text-[#14100F] text-xs font-semibold whitespace-nowrap cursor-pointer"
             >
               Check In
             </button>
@@ -240,16 +240,16 @@ export function GuestsSection({ event, guests, onGuestsChange }: GuestsSectionPr
       </div>
 
       {/* Guest Table */}
-      <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl overflow-hidden">
+      <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl overflow-hidden">
         {guests.length === 0 ? (
-          <p className="p-8 text-center text-sm text-[#142B46]/65">
+          <p className="p-8 text-center text-sm text-[#1A1614]/65">
             No guests added yet. Add guests above to generate login-free RSVP links and QR passes.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#142B46]/10 text-xs text-[#142B46]/60 font-medium">
+                <tr className="border-b border-[#1A1614]/10 text-xs text-[#1A1614]/60 font-medium">
                   <th className="py-3.5 px-5">Guest</th>
                   <th className="py-3.5 px-4">RSVP</th>
                   <th className="py-3.5 px-4">Meal</th>
@@ -258,22 +258,22 @@ export function GuestsSection({ event, guests, onGuestsChange }: GuestsSectionPr
                   <th className="py-3.5 px-5 text-right">Invite / QR</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#142B46]/8 text-xs">
+              <tbody className="divide-y divide-[#1A1614]/8 text-xs">
                 {guests.map((g) => (
                   <tr key={g.id}>
                     <td className="py-3.5 px-5">
-                      <p className="font-medium text-sm text-[#142B46]">{g.name}</p>
-                      <p className="text-[#142B46]/60">{g.group}{g.plusOnes > 0 ? ` · +${g.plusOnes}` : ''}</p>
+                      <p className="font-medium text-sm text-[#1A1614]">{g.name}</p>
+                      <p className="text-[#1A1614]/60">{g.group}{g.plusOnes > 0 ? ` · +${g.plusOnes}` : ''}</p>
                     </td>
-                    <td className="py-3.5 px-4 font-medium text-[#142B46]">{g.rsvpStatus}</td>
-                    <td className="py-3.5 px-4 text-[#142B46]/70">{g.mealPreference}</td>
-                    <td className="py-3.5 px-4 font-mono text-[#142B46]/75">{g.inviteToken}</td>
+                    <td className="py-3.5 px-4 font-medium text-[#1A1614]">{g.rsvpStatus}</td>
+                    <td className="py-3.5 px-4 text-[#1A1614]/70">{g.mealPreference}</td>
+                    <td className="py-3.5 px-4 font-mono text-[#1A1614]/75">{g.inviteToken}</td>
                     <td className="py-3.5 px-4">
                       <button
                         type="button"
                         onClick={() => toggleCheckIn(g)}
                         className={`px-2.5 py-1 rounded text-xs font-medium cursor-pointer ${
-                          g.checkedIn ? 'bg-[#CBECE9] text-[#142B46]' : 'bg-[#E8E0D1] text-[#142B46]/80 hover:bg-[#DFD6C5]'
+                          g.checkedIn ? 'bg-[#F7E8EE] text-[#1A1614]' : 'bg-[#FDF7E4] text-[#1A1614]/80 hover:bg-[#E8DECE]'
                         }`}
                       >
                         {g.checkedIn ? 'Checked In' : 'Mark Arrived'}
@@ -283,16 +283,16 @@ export function GuestsSection({ event, guests, onGuestsChange }: GuestsSectionPr
                       <button
                         type="button"
                         onClick={() => copyInviteLink(g)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-[#F5F0E6] border border-[#142B46]/15 hover:border-[#142B46]/40 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-[#FFFCF4] border border-[#1A1614]/15 hover:border-[#1A1614]/40 cursor-pointer"
                         title="Copy public RSVP link"
                       >
-                        {copiedId === g.id ? <Check className="w-3.5 h-3.5 text-[#2C7E79]" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copiedId === g.id ? <Check className="w-3.5 h-3.5 text-[#941C50]" /> : <Copy className="w-3.5 h-3.5" />}
                         {copiedId === g.id ? 'Copied' : 'RSVP Link'}
                       </button>
                       <button
                         type="button"
                         onClick={() => showQr(g)}
-                        className="p-1.5 text-[#142B46]/75 hover:text-[#142B46] cursor-pointer"
+                        className="p-1.5 text-[#1A1614]/75 hover:text-[#1A1614] cursor-pointer"
                         aria-label={`Show QR pass for ${g.name}`}
                       >
                         <QrCode className="w-4 h-4 inline" />
@@ -300,7 +300,7 @@ export function GuestsSection({ event, guests, onGuestsChange }: GuestsSectionPr
                       <button
                         type="button"
                         onClick={() => removeGuest(g.id)}
-                        className="p-1.5 text-[#142B46]/50 hover:text-[#A50E0E] cursor-pointer"
+                        className="p-1.5 text-[#1A1614]/50 hover:text-[#A50E0E] cursor-pointer"
                         aria-label={`Remove ${g.name}`}
                       >
                         <Trash2 className="w-4 h-4 inline" />
@@ -316,21 +316,21 @@ export function GuestsSection({ event, guests, onGuestsChange }: GuestsSectionPr
 
       {/* QR Modal */}
       {qrGuest && (
-        <div className="fixed inset-0 z-50 bg-[#0E1F33]/65 flex items-center justify-center p-4" onClick={() => setQrGuest(null)}>
-          <div className="bg-[#FCF9F4] rounded-2xl max-w-sm w-full p-6 text-center space-y-4" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 bg-[#14100F]/65 flex items-center justify-center p-4" onClick={() => setQrGuest(null)}>
+          <div className="bg-[#FFFFFF] rounded-2xl max-w-sm w-full p-6 text-center space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-lg font-semibold text-[#142B46]">{qrGuest.guest.name}</h3>
-              <button type="button" onClick={() => setQrGuest(null)} className="p-1 text-[#142B46]/60 cursor-pointer" aria-label="Close QR">
+              <h3 className="font-display text-lg font-semibold text-[#1A1614]">{qrGuest.guest.name}</h3>
+              <button type="button" onClick={() => setQrGuest(null)} className="p-1 text-[#1A1614]/60 cursor-pointer" aria-label="Close QR">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <img src={qrGuest.url} alt="QR Check-In Pass" className="w-52 h-52 mx-auto rounded-lg border border-[#142B46]/15" />
-            <p className="font-mono text-xs text-[#142B46]/75">Code: {qrGuest.guest.inviteToken}</p>
+            <img src={qrGuest.url} alt="QR Check-In Pass" className="w-52 h-52 mx-auto rounded-lg border border-[#1A1614]/15" />
+            <p className="font-mono text-xs text-[#1A1614]/75">Code: {qrGuest.guest.inviteToken}</p>
             <a
               href={`/rsvp/${qrGuest.guest.inviteToken}`}
               target="_blank"
               rel="noreferrer"
-              className="block w-full py-2 rounded-lg bg-[#142B46] text-[#F5F0E6] text-xs font-medium"
+              className="block w-full py-2 rounded-lg bg-[#1A1614] text-[#FFFCF4] text-xs font-medium"
             >
               Open Public RSVP Page
             </a>

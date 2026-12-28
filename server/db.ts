@@ -18,6 +18,10 @@ function createEmptyDb(): DatabaseSchema {
     emergencyPlans: [],
     savedIdeas: [],
     activityLog: [],
+    dreamspaceEvents: [],
+    dreamspaceConcepts: [],
+    dreamspaceVersions: [],
+    dreamspaceJobs: [],
   };
 }
 
@@ -52,6 +56,10 @@ export function getDb(): DatabaseSchema {
       savedIdeas: Array.isArray(parsed.savedIdeas) ? parsed.savedIdeas : [],
       activityLog: Array.isArray(parsed.activityLog) ? parsed.activityLog : [],
       adminConfig: parsed.adminConfig,
+      dreamspaceEvents: Array.isArray(parsed.dreamspaceEvents) ? parsed.dreamspaceEvents : [],
+      dreamspaceConcepts: Array.isArray(parsed.dreamspaceConcepts) ? parsed.dreamspaceConcepts : [],
+      dreamspaceVersions: Array.isArray(parsed.dreamspaceVersions) ? parsed.dreamspaceVersions : [],
+      dreamspaceJobs: Array.isArray(parsed.dreamspaceJobs) ? parsed.dreamspaceJobs : [],
     };
     return cachedDb;
   } catch {

@@ -27,11 +27,11 @@ export function ReportsSection({ event }: ReportsSectionProps) {
 
   if (!event) {
     return (
-      <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-10 text-center">
-        <h2 className="font-display text-2xl font-semibold text-[#142B46] mb-2">
+      <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-10 text-center">
+        <h2 className="font-display text-2xl font-semibold text-[#1A1614] mb-2">
           Complete Event Management Report
         </h2>
-        <p className="text-sm text-[#142B46]/70">
+        <p className="text-sm text-[#1A1614]/70">
           Select an event to preview and download its complete multi-section PDF report.
         </p>
       </div>
@@ -204,9 +204,40 @@ export function ReportsSection({ event }: ReportsSectionProps) {
       y = getLastY() + 8;
     }
 
-    // Section 8: Speeches & Sentiment Summary
-    if (report.event.speechesPlan || report.sentiment) {
+    // Section 8: Guest List & RSVP Summary
+    if (report.guests && report.guests.length > 0) {
+      autoTable(doc, {
+        startY: y,
+        head: [['Guest Name', 'Group', 'RSVP', 'Plus Ones', 'Meal', 'Checked In']],
+        body: report.guests.slice(0, 30).map((g) => [
+          g.name,
+          g.group,
+          g.rsvpStatus,
+          String(g.plusOnes),
+          g.mealPreference,
+          g.checkedIn ? 'Yes' : 'No',
+        ]),
+        headStyles: { fillColor: [20, 43, 70] },
+        styles: { fontSize: 8 },
+      });
+      y = getLastY() + 8;
+    }
+
+    // Section 9: Invitation Copy, Speeches & Sentiment Summary
+    if (report.event.posterConcept || report.event.speechesPlan || report.sentiment) {
       const rows: string[][] = [];
+      if (report.event.posterConcept) {
+        rows.push([
+          `WhatsApp Invite (${report.event.posterConcept.language || report.event.preferredLanguage})`,
+          report.event.posterConcept.whatsappBlurb,
+        ]);
+        if (report.event.posterConcept.emailSubject) {
+          rows.push(['Email Subject', report.event.posterConcept.emailSubject]);
+        }
+        if (report.event.posterConcept.socialCaption) {
+          rows.push(['Social Caption', report.event.posterConcept.socialCaption]);
+        }
+      }
       if (report.event.speechesPlan) {
         rows.push([`Opening (${report.event.speechesPlan.language})`, report.event.speechesPlan.openingAnnouncement]);
         rows.push(['Welcome Speech', report.event.speechesPlan.welcomeSpeech]);
@@ -219,11 +250,11 @@ export function ReportsSection({ event }: ReportsSectionProps) {
       }
       autoTable(doc, {
         startY: y,
-        head: [['Script & Post-Event Notes', 'Summary']],
+        head: [['Invitations, Script & Post-Event Notes', 'Summary']],
         body: rows,
         headStyles: { fillColor: [148, 28, 80] },
         styles: { fontSize: 8 },
-        columnStyles: { 0: { cellWidth: 44, fontStyle: 'bold' } },
+        columnStyles: { 0: { cellWidth: 46, fontStyle: 'bold' } },
       });
     }
 
@@ -247,10 +278,10 @@ export function ReportsSection({ event }: ReportsSectionProps) {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[#2C7E79] mb-1">
+          <p className="text-xs font-medium text-[#941C50] mb-1">
             {event.name} · {includedCount} sections ready for PDF export
           </p>
-          <h1 className="font-display text-3xl font-semibold text-[#142B46] tracking-tight">
+          <h1 className="font-display text-3xl font-semibold text-[#1A1614] tracking-tight">
             Complete Event Management Report
           </h1>
         </div>
@@ -258,7 +289,7 @@ export function ReportsSection({ event }: ReportsSectionProps) {
           type="button"
           onClick={downloadPdf}
           disabled={!report}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#142B46] text-[#F5F0E6] text-xs font-semibold hover:bg-[#1E3B5E] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1A1614] text-[#FFFCF4] text-xs font-semibold hover:bg-[#2E2724] disabled:opacity-50 cursor-pointer whitespace-nowrap"
         >
           <Download className="w-4 h-4" />
           Download Complete PDF Report
@@ -266,40 +297,40 @@ export function ReportsSection({ event }: ReportsSectionProps) {
       </div>
 
       {error && <div className="p-3.5 rounded-lg bg-[#FCE8E6] text-sm text-[#A50E0E]">{error}</div>}
-      {loading && <div className="py-16 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-[#142B46]" /></div>}
+      {loading && <div className="py-16 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-[#1A1614]" /></div>}
 
       {report && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-5">
-              <p className="text-xs text-[#142B46]/60">Planned Budget</p>
-              <p className="font-mono tabular-nums text-xl font-semibold text-[#142B46] mt-1">
+            <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-5">
+              <p className="text-xs text-[#1A1614]/60">Planned Budget</p>
+              <p className="font-mono tabular-nums text-xl font-semibold text-[#1A1614] mt-1">
                 {formatINR(report.budget.totalBudget)}
               </p>
             </div>
-            <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-5">
-              <p className="text-xs text-[#142B46]/60">Actual Recorded</p>
-              <p className="font-mono tabular-nums text-xl font-semibold text-[#B57B27] mt-1">
+            <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-5">
+              <p className="text-xs text-[#1A1614]/60">Actual Recorded</p>
+              <p className="font-mono tabular-nums text-xl font-semibold text-[#9E7434] mt-1">
                 {formatINR(report.budget.actualTotal)}
               </p>
             </div>
-            <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-5">
-              <p className="text-xs text-[#142B46]/60">Guest Check-In</p>
-              <p className="font-mono tabular-nums text-xl font-semibold text-[#2C7E79] mt-1">
+            <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-5">
+              <p className="text-xs text-[#1A1614]/60">Guest Check-In</p>
+              <p className="font-mono tabular-nums text-xl font-semibold text-[#941C50] mt-1">
                 {report.metrics.checkedInCount} / {report.metrics.acceptedHeadcount}
               </p>
             </div>
-            <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-5">
-              <p className="text-xs text-[#142B46]/60">Tasks & Rating</p>
-              <p className="font-mono tabular-nums text-xl font-semibold text-[#142B46] mt-1">
+            <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-5">
+              <p className="text-xs text-[#1A1614]/60">Tasks & Rating</p>
+              <p className="font-mono tabular-nums text-xl font-semibold text-[#1A1614] mt-1">
                 {report.metrics.completedTasks}/{report.metrics.totalTasks} · {report.metrics.averageRating || '—'}★
               </p>
             </div>
           </div>
 
           {/* Section Readiness Checklist */}
-          <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-5">
-            <h2 className="font-display text-base font-semibold text-[#142B46] mb-3">
+          <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-5">
+            <h2 className="font-display text-base font-semibold text-[#1A1614] mb-3">
               Included Report Sections
             </h2>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
@@ -317,8 +348,8 @@ export function ReportsSection({ event }: ReportsSectionProps) {
                   key={s.label}
                   className={`px-3 py-2 rounded-lg border flex items-center justify-between ${
                     s.ready
-                      ? 'bg-[#CBECE9]/35 border-[#2C7E79]/30 text-[#142B46]'
-                      : 'bg-[#F5F0E6] border-[#142B46]/10 text-[#142B46]/55'
+                      ? 'bg-[#F7E8EE]/35 border-[#941C50]/30 text-[#1A1614]'
+                      : 'bg-[#FFFCF4] border-[#1A1614]/10 text-[#1A1614]/55'
                   }`}
                 >
                   <span className="truncate font-medium">{s.label}</span>
@@ -329,23 +360,23 @@ export function ReportsSection({ event }: ReportsSectionProps) {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-8 bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-[#142B46]/10 font-display text-base font-semibold text-[#142B46]">
+            <div className="lg:col-span-8 bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#1A1614]/10 font-display text-base font-semibold text-[#1A1614]">
                 Budget Breakdown
               </div>
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[#142B46]/10 text-[#142B46]/60">
+                  <tr className="border-b border-[#1A1614]/10 text-[#1A1614]/60">
                     <th className="py-3 px-5">Category</th>
                     <th className="py-3 px-4 text-right">Share</th>
                     <th className="py-3 px-4 text-right">Planned</th>
                     <th className="py-3 px-5 text-right">Actual</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#142B46]/8 font-mono tabular-nums">
+                <tbody className="divide-y divide-[#1A1614]/8 font-mono tabular-nums">
                   {report.budget.allocations.map((a) => (
                     <tr key={a.category}>
-                      <td className="py-3 px-5 font-sans font-medium text-[#142B46]">{a.category}</td>
+                      <td className="py-3 px-5 font-sans font-medium text-[#1A1614]">{a.category}</td>
                       <td className="py-3 px-4 text-right">{a.percentage}%</td>
                       <td className="py-3 px-4 text-right">{formatINR(a.plannedAmount)}</td>
                       <td className="py-3 px-5 text-right">{formatINR(a.actualAmount)}</td>
@@ -355,24 +386,24 @@ export function ReportsSection({ event }: ReportsSectionProps) {
               </table>
             </div>
 
-            <div className="lg:col-span-4 bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-5">
-              <h3 className="font-display text-base font-semibold text-[#142B46] mb-3">
+            <div className="lg:col-span-4 bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-5">
+              <h3 className="font-display text-base font-semibold text-[#1A1614] mb-3">
                 Guest Meal Counts
               </h3>
               {mealEntries.length === 0 ? (
-                <p className="text-xs text-[#142B46]/60">No active guest RSVP entries yet.</p>
+                <p className="text-xs text-[#1A1614]/60">No active guest RSVP entries yet.</p>
               ) : (
-                <ul className="divide-y divide-[#142B46]/8 text-xs">
+                <ul className="divide-y divide-[#1A1614]/8 text-xs">
                   {mealEntries.map(([meal, count]) => (
                     <li key={meal} className="py-2.5 flex items-center justify-between">
-                      <span className="font-medium text-[#142B46]">{meal}</span>
-                      <span className="font-mono tabular-nums font-semibold text-[#2C7E79]">{count}</span>
+                      <span className="font-medium text-[#1A1614]">{meal}</span>
+                      <span className="font-mono tabular-nums font-semibold text-[#941C50]">{count}</span>
                     </li>
                   ))}
                 </ul>
               )}
               {report.event.foodMenu && (
-                <p className="mt-4 pt-3 border-t border-[#142B46]/10 text-[11px] text-[#142B46]/70">
+                <p className="mt-4 pt-3 border-t border-[#1A1614]/10 text-[11px] text-[#1A1614]/70">
                   Est. menu: {formatINR(report.event.foodMenu.estimatedPerPlateINR)}/plate ({report.event.foodMenu.dietaryFocus})
                 </p>
               )}

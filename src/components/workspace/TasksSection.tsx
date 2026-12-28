@@ -29,9 +29,9 @@ export function TasksSection({ event, tasks, wsConnected, onTasksChange, onEvent
 
   if (!event) {
     return (
-      <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-10 text-center">
-        <h2 className="font-display text-2xl font-semibold text-[#142B46] mb-2">Schedule & Task Manager</h2>
-        <p className="text-sm text-[#142B46]/70">Select an event to coordinate timelines and assign tasks.</p>
+      <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-10 text-center">
+        <h2 className="font-display text-2xl font-semibold text-[#1A1614] mb-2">Schedule & Task Manager</h2>
+        <p className="text-sm text-[#1A1614]/70">Select an event to coordinate timelines and assign tasks.</p>
       </div>
     );
   }
@@ -112,15 +112,15 @@ export function TasksSection({ event, tasks, wsConnected, onTasksChange, onEvent
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[#2C7E79] mb-1">
+          <p className="text-xs font-medium text-[#941C50] mb-1">
             {event.name} · {completed} of {tasks.length} completed
           </p>
-          <h1 className="font-display text-3xl font-semibold text-[#142B46] tracking-tight">
+          <h1 className="font-display text-3xl font-semibold text-[#1A1614] tracking-tight">
             Schedule & Tasks
           </h1>
         </div>
         {wsConnected && (
-          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2C7E79]">
+          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#941C50]">
             <Wifi className="w-3.5 h-3.5" />
             Live WebSocket Sync Active
           </div>
@@ -128,21 +128,21 @@ export function TasksSection({ event, tasks, wsConnected, onTasksChange, onEvent
       </div>
 
       {/* AI Detailed Run-of-Show Timeline & Task Generator */}
-      <div className="bg-[#142B46] text-[#F5F0E6] rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-[#1A1614] text-[#FFFCF4] rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <p className="text-xs text-[#8ED6D1] flex items-center gap-1.5 mb-1">
+          <p className="text-xs text-[#E6C792] flex items-center gap-1.5 mb-1">
             <Clock className="w-3.5 h-3.5" />
             AI Activity Timeline & Task Allocation ({event.startTime || '18:00'} – {event.endTime || '22:00'})
           </p>
-          <p className="text-sm text-[#F5F0E6]/85">
+          <p className="text-sm text-[#FFFCF4]/85">
             Generate a minute-by-minute run-of-show schedule and automatically assign organizer tasks by phase.
           </p>
-          <label className="mt-2 inline-flex items-center gap-2 text-xs text-[#F5F0E6]/80 cursor-pointer">
+          <label className="mt-2 inline-flex items-center gap-2 text-xs text-[#FFFCF4]/80 cursor-pointer">
             <input
               type="checkbox"
               checked={autoAddTasks}
               onChange={(e) => setAutoAddTasks(e.target.checked)}
-              className="rounded accent-[#E6A64C]"
+              className="rounded accent-[#C59E5B]"
             />
             Also add generated tasks to the task list below
           </label>
@@ -151,33 +151,33 @@ export function TasksSection({ event, tasks, wsConnected, onTasksChange, onEvent
           type="button"
           onClick={handleGenerateSchedule}
           disabled={generatingSchedule}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#E6A64C] text-[#0E1F33] text-xs font-semibold hover:bg-[#edb462] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#C59E5B] text-[#14100F] text-xs font-semibold hover:bg-[#D6B06E] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
         >
           {generatingSchedule ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
           {generatingSchedule ? 'Generating…' : event.schedulePlan ? 'Regenerate Timeline' : 'Generate Schedule & Tasks'}
         </button>
       </div>
 
-      {scheduleMsg && <div className="p-3.5 rounded-lg bg-[#CBECE9]/55 text-sm text-[#142B46]">{scheduleMsg}</div>}
+      {scheduleMsg && <div className="p-3.5 rounded-lg bg-[#F7E8EE]/55 text-sm text-[#1A1614]">{scheduleMsg}</div>}
 
       {event.schedulePlan && event.schedulePlan.slots.length > 0 && (
-        <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-6">
-          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 pb-4 border-b border-[#142B46]/10 mb-4">
-            <h2 className="font-display text-xl font-semibold text-[#142B46]">Detailed Run-of-Show Timeline</h2>
-            <p className="text-xs text-[#142B46]/65">{event.schedulePlan.summary}</p>
+        <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-6">
+          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 pb-4 border-b border-[#1A1614]/10 mb-4">
+            <h2 className="font-display text-xl font-semibold text-[#1A1614]">Detailed Run-of-Show Timeline</h2>
+            <p className="text-xs text-[#1A1614]/65">{event.schedulePlan.summary}</p>
           </div>
-          <div className="divide-y divide-[#142B46]/8">
+          <div className="divide-y divide-[#1A1614]/8">
             {event.schedulePlan.slots.map((slot, idx) => (
               <div key={idx} className="py-3 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-4 items-start text-xs">
-                <div className="md:col-span-2 font-mono tabular-nums text-[#2C7E79] font-semibold">
-                  {slot.time} <span className="text-[#142B46]/45 font-normal">({slot.duration})</span>
+                <div className="md:col-span-2 font-mono tabular-nums text-[#941C50] font-semibold">
+                  {slot.time} <span className="text-[#1A1614]/45 font-normal">({slot.duration})</span>
                 </div>
                 <div className="md:col-span-6">
-                  <p className="text-sm font-semibold text-[#142B46]">{slot.title}</p>
-                  <p className="text-[#142B46]/70 mt-0.5 leading-relaxed">{slot.description}</p>
+                  <p className="text-sm font-semibold text-[#1A1614]">{slot.title}</p>
+                  <p className="text-[#1A1614]/70 mt-0.5 leading-relaxed">{slot.description}</p>
                 </div>
-                <div className="md:col-span-2 text-[#142B46]/70">Zone: {slot.zone}</div>
-                <div className="md:col-span-2 text-[#142B46]/75 md:text-right font-medium">Lead: {slot.lead}</div>
+                <div className="md:col-span-2 text-[#1A1614]/70">Zone: {slot.zone}</div>
+                <div className="md:col-span-2 text-[#1A1614]/75 md:text-right font-medium">Lead: {slot.lead}</div>
               </div>
             ))}
           </div>
@@ -185,47 +185,47 @@ export function TasksSection({ event, tasks, wsConnected, onTasksChange, onEvent
       )}
 
       {/* Progress Bar */}
-      <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-5">
+      <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-5">
         <div className="flex items-center justify-between text-xs mb-2">
-          <span className="font-medium text-[#142B46]">Completion Progress</span>
-          <span className="font-mono tabular-nums font-semibold text-[#142B46]">{pct}%</span>
+          <span className="font-medium text-[#1A1614]">Completion Progress</span>
+          <span className="font-mono tabular-nums font-semibold text-[#1A1614]">{pct}%</span>
         </div>
-        <div className="h-2.5 w-full rounded-full bg-[#E8E0D1] overflow-hidden">
-          <div className="h-full bg-[#2C7E79] transition-all duration-300" style={{ width: `${pct}%` }} />
+        <div className="h-2.5 w-full rounded-full bg-[#FDF7E4] overflow-hidden">
+          <div className="h-full bg-[#941C50] transition-all duration-300" style={{ width: `${pct}%` }} />
         </div>
       </div>
 
       {error && <div className="p-3.5 rounded-lg bg-[#FCE8E6] text-sm text-[#A50E0E]">{error}</div>}
 
       {/* Add Task Form */}
-      <form onSubmit={handleAdd} className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-5 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+      <form onSubmit={handleAdd} className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-5 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
         <div className="md:col-span-4">
-          <label className="block text-xs font-medium text-[#142B46]/75 mb-1">Task Title</label>
+          <label className="block text-xs font-medium text-[#1A1614]/75 mb-1">Task Title</label>
           <input
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Confirm stage lighting truss"
-            className="w-full px-3 py-2 rounded-lg bg-[#F5F0E6] border border-[#142B46]/20 text-sm"
+            className="w-full px-3 py-2 rounded-lg bg-[#FFFCF4] border border-[#1A1614]/20 text-sm"
           />
         </div>
         <div className="md:col-span-2">
-          <label className="block text-xs font-medium text-[#142B46]/75 mb-1">Phase</label>
-          <select value={phase} onChange={(e) => setPhase(e.target.value as TaskDoc['phase'])} className="w-full px-2.5 py-2 rounded-lg bg-[#F5F0E6] border border-[#142B46]/20 text-sm">
+          <label className="block text-xs font-medium text-[#1A1614]/75 mb-1">Phase</label>
+          <select value={phase} onChange={(e) => setPhase(e.target.value as TaskDoc['phase'])} className="w-full px-2.5 py-2 rounded-lg bg-[#FFFCF4] border border-[#1A1614]/20 text-sm">
             {PHASES.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
         </div>
         <div className="md:col-span-2">
-          <label className="block text-xs font-medium text-[#142B46]/75 mb-1">Assignee</label>
-          <input value={assignee} onChange={(e) => setAssignee(e.target.value)} placeholder="Owner" className="w-full px-3 py-2 rounded-lg bg-[#F5F0E6] border border-[#142B46]/20 text-sm" />
+          <label className="block text-xs font-medium text-[#1A1614]/75 mb-1">Assignee</label>
+          <input value={assignee} onChange={(e) => setAssignee(e.target.value)} placeholder="Owner" className="w-full px-3 py-2 rounded-lg bg-[#FFFCF4] border border-[#1A1614]/20 text-sm" />
         </div>
         <div className="md:col-span-2">
-          <label className="block text-xs font-medium text-[#142B46]/75 mb-1">Due Date</label>
-          <input type="date" value={dueDate || event.date} onChange={(e) => setDueDate(e.target.value)} className="w-full px-2.5 py-2 rounded-lg bg-[#F5F0E6] border border-[#142B46]/20 text-sm" />
+          <label className="block text-xs font-medium text-[#1A1614]/75 mb-1">Due Date</label>
+          <input type="date" value={dueDate || event.date} onChange={(e) => setDueDate(e.target.value)} className="w-full px-2.5 py-2 rounded-lg bg-[#FFFCF4] border border-[#1A1614]/20 text-sm" />
         </div>
         <div className="md:col-span-1">
-          <label className="block text-xs font-medium text-[#142B46]/75 mb-1">Priority</label>
-          <select value={priority} onChange={(e) => setPriority(e.target.value as TaskPriority)} className="w-full px-2 py-2 rounded-lg bg-[#F5F0E6] border border-[#142B46]/20 text-xs">
+          <label className="block text-xs font-medium text-[#1A1614]/75 mb-1">Priority</label>
+          <select value={priority} onChange={(e) => setPriority(e.target.value as TaskPriority)} className="w-full px-2 py-2 rounded-lg bg-[#FFFCF4] border border-[#1A1614]/20 text-xs">
             <option value="Low">Low</option>
             <option value="Medium">Medium</option>
             <option value="High">High</option>
@@ -236,7 +236,7 @@ export function TasksSection({ event, tasks, wsConnected, onTasksChange, onEvent
           <button
             type="submit"
             disabled={saving}
-            className="w-full py-2.5 rounded-lg bg-[#142B46] text-[#F5F0E6] text-xs font-semibold flex items-center justify-center cursor-pointer hover:bg-[#1E3B5E]"
+            className="w-full py-2.5 rounded-lg bg-[#1A1614] text-[#FFFCF4] text-xs font-semibold flex items-center justify-center cursor-pointer hover:bg-[#2E2724]"
             aria-label="Add task"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
@@ -245,14 +245,14 @@ export function TasksSection({ event, tasks, wsConnected, onTasksChange, onEvent
       </form>
 
       {/* Filter Bar */}
-      <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E8E0D1] rounded-lg w-fit">
+      <div className="flex flex-wrap items-center gap-1 p-1 bg-[#FDF7E4] rounded-lg w-fit">
         {(['All', ...PHASES] as const).map((tab) => (
           <button
             key={tab}
             type="button"
             onClick={() => setFilterPhase(tab)}
             className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-              filterPhase === tab ? 'bg-[#FCF9F4] text-[#142B46] shadow-sm' : 'text-[#142B46]/70 hover:text-[#142B46]'
+              filterPhase === tab ? 'bg-[#FFFFFF] text-[#1A1614] shadow-sm' : 'text-[#1A1614]/70 hover:text-[#1A1614]'
             }`}
           >
             {tab}
@@ -261,9 +261,9 @@ export function TasksSection({ event, tasks, wsConnected, onTasksChange, onEvent
       </div>
 
       {/* Task List */}
-      <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl divide-y divide-[#142B46]/8">
+      <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl divide-y divide-[#1A1614]/8">
         {visible.length === 0 ? (
-          <p className="p-8 text-center text-sm text-[#142B46]/65">No tasks in this phase yet.</p>
+          <p className="p-8 text-center text-sm text-[#1A1614]/65">No tasks in this phase yet.</p>
         ) : (
           visible.map((task) => {
             const done = task.status === 'Completed';
@@ -274,17 +274,17 @@ export function TasksSection({ event, tasks, wsConnected, onTasksChange, onEvent
                     type="button"
                     onClick={() => updateStatus(task, done ? 'Pending' : 'Completed')}
                     className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 mt-0.5 cursor-pointer transition-colors ${
-                      done ? 'bg-[#2C7E79] border-[#2C7E79] text-white' : 'border-[#142B46]/30 hover:border-[#142B46]'
+                      done ? 'bg-[#941C50] border-[#941C50] text-white' : 'border-[#1A1614]/30 hover:border-[#1A1614]'
                     }`}
                     aria-label={done ? 'Mark incomplete' : 'Mark complete'}
                   >
                     {done && <Check className="w-3.5 h-3.5" />}
                   </button>
                   <div>
-                    <p className={`text-sm font-medium ${done ? 'line-through text-[#142B46]/50' : 'text-[#142B46]'}`}>
+                    <p className={`text-sm font-medium ${done ? 'line-through text-[#1A1614]/50' : 'text-[#1A1614]'}`}>
                       {task.title}
                     </p>
-                    <p className="text-xs text-[#142B46]/60 mt-0.5">
+                    <p className="text-xs text-[#1A1614]/60 mt-0.5">
                       {task.phase} · {task.assignee || 'Unassigned'} · Due {formatShortDate(task.dueDate)} · {task.priority}
                     </p>
                   </div>
@@ -294,7 +294,7 @@ export function TasksSection({ event, tasks, wsConnected, onTasksChange, onEvent
                   <select
                     value={task.status}
                     onChange={(e) => updateStatus(task, e.target.value as TaskStatus)}
-                    className="px-2.5 py-1.5 rounded-md bg-[#F5F0E6] border border-[#142B46]/15 text-xs"
+                    className="px-2.5 py-1.5 rounded-md bg-[#FFFCF4] border border-[#1A1614]/15 text-xs"
                   >
                     <option value="Pending">Pending</option>
                     <option value="In Progress">In Progress</option>
@@ -303,7 +303,7 @@ export function TasksSection({ event, tasks, wsConnected, onTasksChange, onEvent
                   <button
                     type="button"
                     onClick={() => handleDelete(task.id)}
-                    className="p-1.5 text-[#142B46]/50 hover:text-[#A50E0E] cursor-pointer"
+                    className="p-1.5 text-[#1A1614]/50 hover:text-[#A50E0E] cursor-pointer"
                     aria-label="Delete task"
                   >
                     <Trash2 className="w-4 h-4" />

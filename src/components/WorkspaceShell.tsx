@@ -5,6 +5,7 @@ import {
   FileText,
   Gauge,
   Image as ImageIcon,
+  Layers,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -49,11 +50,14 @@ import { SimulatorSection } from './workspace/SimulatorSection';
 import { SurpriseSection } from './workspace/SurpriseSection';
 import { TasksSection } from './workspace/TasksSection';
 import { VoicePlannerSection } from './workspace/VoicePlannerSection';
+import { DreamSpaceStudio } from './dreamspace/DreamSpaceStudio';
 
 interface WorkspaceShellProps {
   user: SafeUser;
   token: string;
   presetCategory?: EventCategory;
+  onClearPresetCategory?: () => void;
+  onOpenPreview?: (payload: { event: EventDoc; budget: BudgetPlanDoc | null }) => void;
   onUserUpdated: (user: SafeUser) => void;
   onLogout: () => void;
 }
@@ -72,7 +76,8 @@ const NAV_GROUPS: Array<{
   {
     label: 'AI Planning Studios',
     items: [
-      { id: 'dna', label: 'Event DNA', icon: Wand2 },
+      { id: 'dreamspace', label: 'DreamSpace AI', icon: Layers },
+      { id: 'dna', label: 'Vibe Matcher', icon: Wand2 },
       { id: 'experience', label: 'Menu, Vendors & Script', icon: UtensilsCrossed },
       { id: 'voice', label: 'Voice Planner', icon: Mic },
       { id: 'surprise', label: 'Surprise Me', icon: Sparkles },
@@ -98,7 +103,15 @@ const NAV_GROUPS: Array<{
   },
 ];
 
-export function WorkspaceShell({ user, token, presetCategory, onUserUpdated, onLogout }: WorkspaceShellProps) {
+export function WorkspaceShell({
+  user,
+  token,
+  presetCategory,
+  onClearPresetCategory,
+  onOpenPreview,
+  onUserUpdated,
+  onLogout,
+}: WorkspaceShellProps) {
   const [section, setSection] = useState<WorkspaceSection>(presetCategory ? 'events' : 'overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [dashboard, setDashboard] = useState<DashboardPayload | null>(null);
@@ -111,6 +124,9 @@ export function WorkspaceShell({ user, token, presetCategory, onUserUpdated, onL
   const [reviews, setReviews] = useState<ReviewDoc[]>([]);
   const [sentiment, setSentiment] = useState<SentimentSummary | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
+  const [autoFocusDreamspace, setAutoFocusDreamspace] = useState(false);
+  const [pendingDreamspaceEvent, setPendingDreamspaceEvent] = useState<EventDoc | null>(null);
+  const [pendingDreamspaceBudget, setPendingDreamspaceBudget] = useState<BudgetPlanDoc | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
 
   const events = dashboard?.events ?? [];
@@ -266,20 +282,20 @@ export function WorkspaceShell({ user, token, presetCategory, onUserUpdated, onL
   }
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#FCF9F4] text-[#142B46] border-r border-[#142B46]/10">
-      <div className="px-4 py-3.5 flex items-center justify-between border-b border-[#142B46]/10 shrink-0">
+    <div className="flex flex-col h-full bg-[#FFFFFF] text-[#1A1614] border-r border-[#1A1614]/10">
+      <div className="px-4 py-3.5 flex items-center justify-between border-b border-[#1A1614]/10 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <span
             aria-hidden="true"
-            className="w-8 h-8 rounded-lg bg-[#142B46] text-[#E6A64C] font-display font-bold text-base flex items-center justify-center shrink-0"
+            className="w-8 h-8 rounded-lg bg-[#941C50] border border-[#C59E5B]/60 text-[#FFFCF4] font-display font-bold text-base flex items-center justify-center shrink-0"
           >
             E
           </span>
           <div className="flex flex-col leading-none min-w-0">
-            <span className="font-display text-lg font-bold tracking-tight text-[#142B46] whitespace-nowrap">
+            <span className="font-display text-lg font-bold tracking-tight text-[#1A1614] whitespace-nowrap">
               ENE-Repeat
             </span>
-            <span className="text-[10px] font-medium tracking-[0.02em] text-[#2C7E79] whitespace-nowrap mt-0.5 truncate">
+            <span className="text-[10px] font-medium tracking-[0.02em] text-[#941C50] whitespace-nowrap mt-0.5 truncate">
               Event N Experiences
             </span>
           </div>
@@ -287,7 +303,7 @@ export function WorkspaceShell({ user, token, presetCategory, onUserUpdated, onL
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
-          className="lg:hidden p-1 text-[#142B46]/60 cursor-pointer"
+          className="lg:hidden p-1 text-[#1A1614]/60 cursor-pointer"
           aria-label="Close navigation"
         >
           <X className="w-5 h-5" />
@@ -296,15 +312,15 @@ export function WorkspaceShell({ user, token, presetCategory, onUserUpdated, onL
 
       {/* Active Event Switcher */}
       {events.length > 0 && (
-        <div className="px-4 py-3 border-b border-[#142B46]/10 bg-[#F5F0E6]/60">
-          <label htmlFor="sidebar-event-select" className="block text-[11px] font-medium text-[#2C7E79] mb-1">
+        <div className="px-4 py-3 border-b border-[#1A1614]/10 bg-[#FFFCF4]/60">
+          <label htmlFor="sidebar-event-select" className="block text-[11px] font-medium text-[#941C50] mb-1">
             Active Event
           </label>
           <select
             id="sidebar-event-select"
             value={selectedEvent?.id || ''}
             onChange={(e) => setSelectedEventId(e.target.value)}
-            className="w-full px-2.5 py-2 rounded-lg bg-[#FCF9F4] border border-[#142B46]/15 text-xs text-[#142B46] focus:outline-none focus:ring-2 focus:ring-[#2C7E79]/30"
+            className="w-full px-2.5 py-2 rounded-lg bg-[#FFFFFF] border border-[#1A1614]/15 text-xs text-[#1A1614] focus:outline-none focus:ring-2 focus:ring-[#941C50]/30"
           >
             {events.map((evt) => (
               <option key={evt.id} value={evt.id}>
@@ -318,7 +334,7 @@ export function WorkspaceShell({ user, token, presetCategory, onUserUpdated, onL
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
         {NAV_GROUPS.map((group) => (
           <div key={group.label}>
-            <p className="px-2.5 text-[11px] font-medium text-[#142B46]/50 mb-1.5">
+            <p className="px-2.5 text-[11px] font-medium text-[#1A1614]/50 mb-1.5">
               {group.label}
             </p>
             <div className="space-y-0.5">
@@ -332,11 +348,11 @@ export function WorkspaceShell({ user, token, presetCategory, onUserUpdated, onL
                     onClick={() => navigate(item.id)}
                     className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-colors text-left cursor-pointer ${
                       active
-                        ? 'bg-[#CBECE9]/75 text-[#142B46] font-semibold'
-                        : 'text-[#142B46]/75 font-medium hover:bg-[#F5F0E6] hover:text-[#142B46]'
+                        ? 'bg-[#F7E8EE]/75 text-[#1A1614] font-semibold'
+                        : 'text-[#1A1614]/75 font-medium hover:bg-[#FFFCF4] hover:text-[#1A1614]'
                     }`}
                   >
-                    <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#2C7E79]' : 'text-[#142B46]/55'}`} />
+                    <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#941C50]' : 'text-[#1A1614]/55'}`} />
                     <span className="truncate">{item.label}</span>
                   </button>
                 );
@@ -346,18 +362,18 @@ export function WorkspaceShell({ user, token, presetCategory, onUserUpdated, onL
         ))}
 
         <div>
-          <p className="px-2.5 text-[11px] font-medium text-[#142B46]/50 mb-1.5">Account</p>
+          <p className="px-2.5 text-[11px] font-medium text-[#1A1614]/50 mb-1.5">Account</p>
           <div className="space-y-0.5">
             <button
               type="button"
               onClick={() => navigate('profile')}
               className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
                 section === 'profile'
-                  ? 'bg-[#CBECE9]/75 text-[#142B46] font-semibold'
-                  : 'text-[#142B46]/75 font-medium hover:bg-[#F5F0E6] hover:text-[#142B46]'
+                  ? 'bg-[#F7E8EE]/75 text-[#1A1614] font-semibold'
+                  : 'text-[#1A1614]/75 font-medium hover:bg-[#FFFCF4] hover:text-[#1A1614]'
               }`}
             >
-              <UserCircle2 className={`w-4 h-4 shrink-0 ${section === 'profile' ? 'text-[#2C7E79]' : 'text-[#142B46]/55'}`} />
+              <UserCircle2 className={`w-4 h-4 shrink-0 ${section === 'profile' ? 'text-[#941C50]' : 'text-[#1A1614]/55'}`} />
               <span>Profile Settings</span>
             </button>
             {user.role === 'admin' && (
@@ -366,8 +382,8 @@ export function WorkspaceShell({ user, token, presetCategory, onUserUpdated, onL
                 onClick={() => navigate('admin')}
                 className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
                   section === 'admin'
-                    ? 'bg-[#CBECE9]/75 text-[#142B46] font-semibold'
-                    : 'text-[#2C7E79] font-medium hover:bg-[#F5F0E6]'
+                    ? 'bg-[#F7E8EE]/75 text-[#1A1614] font-semibold'
+                    : 'text-[#941C50] font-medium hover:bg-[#FFFCF4]'
                 }`}
               >
                 <ShieldCheck className="w-4 h-4 shrink-0" />
@@ -378,15 +394,15 @@ export function WorkspaceShell({ user, token, presetCategory, onUserUpdated, onL
         </div>
       </nav>
 
-      <div className="p-4 border-t border-[#142B46]/10 bg-[#F5F0E6]/45 flex items-center justify-between gap-2 shrink-0">
+      <div className="p-4 border-t border-[#1A1614]/10 bg-[#FFFCF4]/45 flex items-center justify-between gap-2 shrink-0">
         <div className="min-w-0">
-          <p className="text-xs font-semibold text-[#142B46] truncate">{user.name}</p>
-          <p className="text-[11px] text-[#142B46]/60 truncate">{user.role === 'admin' ? 'Admin' : 'Organizer'}</p>
+          <p className="text-xs font-semibold text-[#1A1614] truncate">{user.name}</p>
+          <p className="text-[11px] text-[#1A1614]/60 truncate">{user.role === 'admin' ? 'Admin' : 'Organizer'}</p>
         </div>
         <button
           type="button"
           onClick={onLogout}
-          className="p-2 rounded-lg text-[#142B46]/65 hover:bg-[#E8E0D1] hover:text-[#142B46] cursor-pointer"
+          className="p-2 rounded-lg text-[#1A1614]/65 hover:bg-[#FDF7E4] hover:text-[#1A1614] cursor-pointer"
           aria-label="Sign out"
         >
           <LogOut className="w-4 h-4" />
@@ -396,7 +412,7 @@ export function WorkspaceShell({ user, token, presetCategory, onUserUpdated, onL
   );
 
   return (
-    <div className="min-h-screen flex bg-[#F5F0E6] text-[#142B46]">
+    <div className="min-h-screen flex bg-[#FFFCF4] text-[#1A1614]">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
         {sidebarContent}
@@ -406,32 +422,32 @@ export function WorkspaceShell({ user, token, presetCategory, onUserUpdated, onL
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div className="w-64 h-full shadow-2xl">{sidebarContent}</div>
-          <div className="flex-1 bg-[#0E1F33]/50" onClick={() => setMobileMenuOpen(false)} />
+          <div className="flex-1 bg-[#14100F]/50" onClick={() => setMobileMenuOpen(false)} />
         </div>
       )}
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Compact Top Header */}
-        <header className="sticky top-0 z-30 h-14 bg-[#FCF9F4]/92 backdrop-blur-md border-b border-[#142B46]/10 px-4 sm:px-8 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 h-14 bg-[#FFFFFF]/92 backdrop-blur-md border-b border-[#1A1614]/10 px-4 sm:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-1.5 rounded-md text-[#142B46] hover:bg-[#E8E0D1] cursor-pointer"
+              className="lg:hidden p-1.5 rounded-md text-[#1A1614] hover:bg-[#FDF7E4] cursor-pointer"
               aria-label="Open menu"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <p className="text-xs text-[#142B46]/60 truncate">
-              ENE-Repeat <span className="mx-1.5 text-[#142B46]/30">/</span>
-              <span className="text-[#142B46] font-semibold capitalize">
-                {section === 'dna' ? 'Event DNA' : section === 'experience' ? 'Experience Studio' : section}
+            <p className="text-xs text-[#1A1614]/60 truncate">
+              ENE-Repeat <span className="mx-1.5 text-[#1A1614]/30">/</span>
+              <span className="text-[#1A1614] font-semibold capitalize">
+                {section === 'dna' ? 'Vibe Matcher' : section === 'experience' ? 'Experience Studio' : section}
               </span>
             </p>
           </div>
           {selectedEvent && (
-            <p className="hidden sm:block text-xs text-[#2C7E79] font-medium truncate max-w-xs">
+            <p className="hidden sm:block text-xs text-[#941C50] font-medium truncate max-w-xs">
               {selectedEvent.name}
             </p>
           )}
@@ -454,7 +470,20 @@ export function WorkspaceShell({ user, token, presetCategory, onUserUpdated, onL
               events={events}
               selectedEventId={selectedEvent?.id || ''}
               presetCategory={presetCategory}
+              defaultLocation={user.city}
+              defaultLanguage={user.preferredLanguage}
+              onClearPreset={onClearPresetCategory}
               onSelectEvent={(evt) => setSelectedEventId(evt.id)}
+              onEventCreatedForAI={(payload) => {
+                setSelectedEventId(payload.event.id);
+                setEventBudget(payload.budget);
+                setPendingDreamspaceEvent(payload.event);
+                setPendingDreamspaceBudget(payload.budget);
+                setAutoFocusDreamspace(true);
+                onClearPresetCategory?.();
+                setSection('dreamspace');
+                void refreshDashboard();
+              }}
               onChanged={refreshDashboard}
             />
           )}
@@ -467,6 +496,18 @@ export function WorkspaceShell({ user, token, presetCategory, onUserUpdated, onL
                     ? { ...prev, events: prev.events.map((e) => (e.id === updated.id ? updated : e)) }
                     : prev
                 );
+              }}
+            />
+          )}
+          {section === 'dreamspace' && (
+            <DreamSpaceStudio
+              linkedEvent={pendingDreamspaceEvent ?? selectedEvent}
+              linkedBudget={pendingDreamspaceBudget ?? eventBudget}
+              autoFocusLinked={autoFocusDreamspace}
+              onConsumeAutoFocus={() => {
+                setAutoFocusDreamspace(false);
+                setPendingDreamspaceEvent(null);
+                setPendingDreamspaceBudget(null);
               }}
             />
           )}

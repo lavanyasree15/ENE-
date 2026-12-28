@@ -17,7 +17,6 @@ export function AuthView({ initialMode, presetCategory, onBack, onAuthenticated 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [organization, setOrganization] = useState('');
   const [city, setCity] = useState('');
   const [preferredLanguage, setPreferredLanguage] = useState<'English' | 'Telugu' | 'Hindi'>('English');
   const [loading, setLoading] = useState(false);
@@ -56,7 +55,7 @@ export function AuthView({ initialMode, presetCategory, onBack, onAuthenticated 
         const res = await apiRequest<{ token: string; user: SafeUser }>('/api/auth/register', {
           method: 'POST',
           skipAuth: true,
-          body: { name, email, password, organization, city, preferredLanguage },
+          body: { name, email, password, city, preferredLanguage },
         });
         setSessionToken(res.token);
         onAuthenticated(res.user, res.token, presetCategory);
@@ -238,19 +237,6 @@ export function AuthView({ initialMode, presetCategory, onBack, onAuthenticated 
             {mode === 'register' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="auth-org" className="block text-xs font-medium text-[#1A1614]/80 mb-1.5">
-                    Organization / College
-                  </label>
-                  <input
-                    id="auth-org"
-                    type="text"
-                    value={organization}
-                    onChange={(e) => setOrganization(e.target.value)}
-                    placeholder="Optional"
-                    className="w-full px-3.5 py-2.5 rounded-lg bg-[#FFFFFF] border border-[#1A1614]/20 text-sm text-[#1A1614] focus:outline-none focus:ring-2 focus:ring-[#941C50]/40"
-                  />
-                </div>
-                <div>
                   <label htmlFor="auth-city" className="block text-xs font-medium text-[#1A1614]/80 mb-1.5">
                     City
                   </label>
@@ -263,7 +249,7 @@ export function AuthView({ initialMode, presetCategory, onBack, onAuthenticated 
                     className="w-full px-3.5 py-2.5 rounded-lg bg-[#FFFFFF] border border-[#1A1614]/20 text-sm text-[#1A1614] focus:outline-none focus:ring-2 focus:ring-[#941C50]/40"
                   />
                 </div>
-                <div className="sm:col-span-2">
+                <div>
                   <label htmlFor="auth-lang" className="block text-xs font-medium text-[#1A1614]/80 mb-1.5">
                     Preferred Language
                   </label>

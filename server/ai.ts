@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
+import { callGroqStructuredJson, isGroqConfigured } from './groq.ts';
 import type {
   EventCategory,
   EventDNA,
@@ -39,13 +40,27 @@ export class AiServiceError extends Error {
 function handleAiError(err: unknown): never {
   if (err instanceof AiServiceError) throw err;
   const msg = err instanceof Error ? err.message : String(err);
-  if (msg.includes('API_KEY_INVALID') || msg.includes('PERMISSION_DENIED') || msg.includes('403')) {
-    throw new AiServiceError('Please check your Gemini API key in Settings > Secrets.', 403);
+  const lower = msg.toLowerCase();
+  if (
+    lower.includes('401') ||
+    lower.includes('403') ||
+    lower.includes('unauthenticated') ||
+    lower.includes('authenticationerror') ||
+    lower.includes('api_key_invalid') ||
+    lower.includes('api key not valid') ||
+    lower.includes('access_token_type_unsupported') ||
+    lower.includes('permission_denied')
+  ) {
+    throw new AiServiceError(
+      'Selected GEMINI_API_KEY was rejected. Please select a valid Gemini API key in Settings > Secrets and click Apply changes.',
+      401
+    );
   }
-  if (msg.includes('RESOURCE_EXHAUSTED') || msg.includes('429')) {
+  if (lower.includes('resource_exhausted') || lower.includes('429')) {
     throw new AiServiceError('AI quota reached right now. Please retry shortly or check your billing key in Settings > Secrets.', 429);
   }
-  throw new AiServiceError(`AI service error: ${msg}`, 502);
+  const cleaned = msg.replace(/\s*\{["']httpMeta["'][\s\S]*$/i, '').trim();
+  throw new AiServiceError(`AI service error: ${cleaned || 'Request failed'}`, 502);
 }
 
 async function callStructuredJson<T>(
@@ -53,6 +68,45 @@ async function callStructuredJson<T>(
   input: string,
   schema: Record<string, unknown>
 ): Promise<T> {
+  if (isGroqConfigured()) {
+    try {
+      return await callGroqStructuredJson<T>(systemInstruction, input, schema);
+    } catch (groqErr) {
+      if (!process.env.GEMINI_API_KEY?.trim()) {
+        throw new AiServiceError(
+          groqErr instanceof Error ? groqErr.message : 'Groq AI request failed.',
+          502
+        );
+      }
+      // Fall through to Gemini if configured
+      try {
+        const ai = getAiClient();
+        const interaction = await ai.interactions.create({
+          model: MODEL,
+          system_instruction: systemInstruction,
+          input,
+          store: false,
+          generation_config: { thinking_level: 'low' },
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema,
+          },
+        });
+        const raw = interaction.output_text?.trim();
+        if (!raw) {
+          throw new AiServiceError('The AI service returned an empty response. Please try again.', 502);
+        }
+        return JSON.parse(raw) as T;
+      } catch {
+        throw new AiServiceError(
+          groqErr instanceof Error ? groqErr.message : 'AI planning request failed.',
+          502
+        );
+      }
+    }
+  }
+
   try {
     const ai = getAiClient();
     const interaction = await ai.interactions.create({
@@ -162,7 +216,7 @@ export interface ParsedVoiceEvent {
   date: string;
   audienceType: string;
   purpose: string;
-  preferredLanguage: 'English' | 'Telugu' | 'Hindi';
+  preferredLanguage: 'English' | 'Telugu' | 'Hindi' | 'Tamil' | 'Kannada';
   themePreferences: string;
 }
 
@@ -177,6 +231,7 @@ export async function parseVoiceToEvent(transcript: string, languageHint: string
           'Wedding',
           'College Fest',
           'Birthday',
+          'Workshop',
           'Corporate Event',
           'Farewell Party',
           'Conference',
@@ -191,7 +246,7 @@ export async function parseVoiceToEvent(transcript: string, languageHint: string
       date: { type: 'string' },
       audienceType: { type: 'string' },
       purpose: { type: 'string' },
-      preferredLanguage: { type: 'string', enum: ['English', 'Telugu', 'Hindi'] },
+      preferredLanguage: { type: 'string', enum: ['English', 'Telugu', 'Hindi', 'Tamil', 'Kannada'] },
       themePreferences: { type: 'string' },
     },
     required: [

@@ -126,6 +126,7 @@ export function getCategoryImage(category: EventCategory): string {
       return EVENT_MEDIA.wedding;
     case 'College Fest':
       return EVENT_MEDIA.collegeFest;
+    case 'Workshop':
     case 'Corporate Event':
     case 'Conference':
       return EVENT_MEDIA.corporate;

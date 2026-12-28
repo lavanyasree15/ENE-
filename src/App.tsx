@@ -6,12 +6,13 @@
 import { useState } from 'react';
 import { AuthView } from './components/AuthView';
 import { BookEventPage, type BookingDraft } from './components/BookEventPage';
+import { BookingPreviewPage } from './components/BookingPreviewPage';
 import { LandingPage, type BookEventPreset } from './components/LandingPage';
 import { PublicFeedbackPage } from './components/PublicFeedbackPage';
 import { PublicRsvpPage } from './components/PublicRsvpPage';
 import { WorkspaceShell } from './components/WorkspaceShell';
 import { apiRequest, setSessionToken } from './lib/api';
-import type { EventCategory, EventDoc, SafeUser } from './lib/types';
+import type { BudgetPlanDoc, EventCategory, EventDoc, SafeUser } from './lib/types';
 
 export default function App() {
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
@@ -20,18 +21,20 @@ export default function App() {
   const rsvpMatch = pathname.match(/^\/rsvp\/([^/]+)\/?$/);
   const feedbackMatch = pathname.match(/^\/feedback\/([^/]+)\/?$/);
 
-  const [view, setView] = useState<'landing' | 'book' | 'auth' | 'workspace'>(() =>
+  const [view, setView] = useState<'landing' | 'book' | 'auth' | 'preview' | 'workspace'>(() =>
     pathname.replace(/\/+$/, '') === '/book' ? 'book' : 'landing'
   );
   const [authMode, setAuthMode] = useState<'login' | 'register'>('register');
   const [presetCategory, setPresetCategory] = useState<EventCategory | undefined>(undefined);
   const [bookPreset, setBookPreset] = useState<BookEventPreset | undefined>(undefined);
   const [pendingBooking, setPendingBooking] = useState<BookingDraft | null>(null);
+  const [previewPayload, setPreviewPayload] = useState<{ event: EventDoc; budget: BudgetPlanDoc | null } | null>(null);
+  const [autoGeneratePreview, setAutoGeneratePreview] = useState(false);
   const [user, setUser] = useState<SafeUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
 
-  async function saveBookingToBackend(draft: BookingDraft): Promise<EventDoc> {
-    const res = await apiRequest<{ event: EventDoc }>('/api/events', {
+  async function saveBookingToBackend(draft: BookingDraft): Promise<{ event: EventDoc; budget: BudgetPlanDoc }> {
+    return apiRequest<{ event: EventDoc; budget: BudgetPlanDoc }>('/api/events', {
       method: 'POST',
       body: {
         name: draft.name,
@@ -51,10 +54,9 @@ export default function App() {
         status: 'Planning',
       },
     });
-    return res.event;
   }
 
-  function navigateView(next: 'landing' | 'book' | 'auth' | 'workspace') {
+  function navigateView(next: 'landing' | 'book' | 'auth' | 'preview' | 'workspace') {
     setView(next);
     if (typeof window !== 'undefined') {
       const targetPath = next === 'book' ? '/book' : '/';
@@ -73,12 +75,45 @@ export default function App() {
     return <PublicFeedbackPage eventId={decodeURIComponent(feedbackMatch[1])} />;
   }
 
+  if (view === 'preview' && previewPayload && user && token) {
+    return (
+      <BookingPreviewPage
+        event={previewPayload.event}
+        budget={previewPayload.budget}
+        autoGenerate={autoGeneratePreview}
+        onEventUpdated={(updatedEvent) =>
+          setPreviewPayload((prev) => (prev ? { ...prev, event: updatedEvent } : { event: updatedEvent, budget: null }))
+        }
+        onOpenWorkspace={() => {
+          setAutoGeneratePreview(false);
+          navigateView('workspace');
+        }}
+        onBackHome={() => {
+          setAutoGeneratePreview(false);
+          navigateView('landing');
+        }}
+        onBookAnother={() => {
+          setAutoGeneratePreview(false);
+          setPreviewPayload(null);
+          navigateView('book');
+        }}
+      />
+    );
+  }
+
   if (view === 'workspace' && user && token) {
     return (
       <WorkspaceShell
         user={user}
         token={token}
         presetCategory={presetCategory}
+        onClearPresetCategory={() => setPresetCategory(undefined)}
+        onOpenPreview={(payload) => {
+          setPresetCategory(undefined);
+          setPreviewPayload(payload);
+          setAutoGeneratePreview(true);
+          navigateView('preview');
+        }}
         onUserUpdated={setUser}
         onLogout={() => {
           setSessionToken(null);
@@ -86,6 +121,8 @@ export default function App() {
           setUser(null);
           setPresetCategory(undefined);
           setPendingBooking(null);
+          setPreviewPayload(null);
+          setAutoGeneratePreview(false);
           navigateView('landing');
         }}
       />
@@ -98,17 +135,27 @@ export default function App() {
         preset={bookPreset}
         isAuthenticated={Boolean(user && token)}
         onBackHome={() => navigateView('landing')}
-        onOpenAuth={(mode, draft) => {
-          if (draft) setPendingBooking(draft);
-          setPresetCategory(draft?.category ?? bookPreset?.category);
+        onOpenAuth={(mode, draft, selectedCategory) => {
+          if (draft) {
+            setPendingBooking(draft);
+          } else {
+            setPendingBooking(null);
+          }
+          const nextCategory = selectedCategory ?? draft?.category ?? bookPreset?.category;
+          setPresetCategory(nextCategory);
+          if (user && token && nextCategory) {
+            navigateView('workspace');
+            return;
+          }
           setAuthMode(mode);
           navigateView('auth');
         }}
         onConfirmBooking={async (draft) => {
-          await saveBookingToBackend(draft);
+          const saved = await saveBookingToBackend(draft);
           setPendingBooking(null);
           setPresetCategory(draft.category);
-          navigateView('workspace');
+          setPreviewPayload(saved);
+          navigateView('preview');
         }}
       />
     );
@@ -126,11 +173,13 @@ export default function App() {
           setPresetCategory(nextPreset);
           if (pendingBooking) {
             try {
-              await saveBookingToBackend(pendingBooking);
+              const saved = await saveBookingToBackend(pendingBooking);
               setPresetCategory(pendingBooking.category);
+              setPreviewPayload(saved);
+              setPendingBooking(null);
+              navigateView('preview');
+              return;
             } catch {
-              // Workspace still opens so user can review/create manually
-            } finally {
               setPendingBooking(null);
             }
           }

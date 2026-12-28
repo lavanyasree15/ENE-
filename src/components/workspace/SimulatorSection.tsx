@@ -79,17 +79,17 @@ export function SimulatorSection({ event }: SimulatorSectionProps) {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[#2C7E79] mb-1">
+          <p className="text-xs font-medium text-[#941C50] mb-1">
             {event ? `${event.name} · Baseline` : 'Scenario Sandbox'}
           </p>
-          <h1 className="font-display text-3xl font-semibold text-[#142B46] tracking-tight">
+          <h1 className="font-display text-3xl font-semibold text-[#1A1614] tracking-tight">
             What-If Event Simulator
           </h1>
         </div>
         <button
           type="button"
           onClick={reset}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#142B46]/20 bg-[#FCF9F4] text-xs font-medium text-[#142B46] hover:bg-[#E8E0D1]/50 cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#1A1614]/20 bg-[#FFFFFF] text-xs font-medium text-[#1A1614] hover:bg-[#FDF7E4]/50 cursor-pointer whitespace-nowrap shrink-0"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           Reset to Baseline
@@ -100,8 +100,8 @@ export function SimulatorSection({ event }: SimulatorSectionProps) {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Controls */}
-        <div className="lg:col-span-5 bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-6 space-y-5">
-          <h2 className="font-display text-lg font-semibold text-[#142B46]">Adjust Variables</h2>
+        <div className="lg:col-span-5 bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-6 space-y-5">
+          <h2 className="font-display text-lg font-semibold text-[#1A1614]">Adjust Variables</h2>
 
           <div>
             <div className="flex justify-between text-xs mb-1.5">
@@ -174,7 +174,7 @@ export function SimulatorSection({ event }: SimulatorSectionProps) {
               type="date"
               value={newDate}
               onChange={(e) => setNewDate(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg bg-[#F5F0E6] border border-[#142B46]/20 text-sm"
+              className="w-full px-3 py-2 rounded-lg bg-[#FFFCF4] border border-[#1A1614]/20 text-sm"
             />
           </div>
         </div>
@@ -182,10 +182,10 @@ export function SimulatorSection({ event }: SimulatorSectionProps) {
         {/* Comparison Output */}
         <div className="lg:col-span-7 space-y-5">
           {result && result.warnings.length > 0 && (
-            <div className="bg-[#FEF3DC] border border-[#E6A64C]/50 rounded-xl p-4 space-y-1.5">
+            <div className="bg-[#FDF7E4] border border-[#C59E5B]/50 rounded-xl p-4 space-y-1.5">
               {result.warnings.map((w, i) => (
-                <p key={i} className="text-xs text-[#142B46] flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 text-[#B57B27] shrink-0 mt-0.5" />
+                <p key={i} className="text-xs text-[#1A1614] flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-[#9E7434] shrink-0 mt-0.5" />
                   <span>{w}</span>
                 </p>
               ))}
@@ -194,10 +194,10 @@ export function SimulatorSection({ event }: SimulatorSectionProps) {
 
           {result && (
             <>
-              <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl overflow-hidden">
+              <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl overflow-hidden">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-[#142B46]/10 text-xs text-[#142B46]/60 font-medium">
+                    <tr className="border-b border-[#1A1614]/10 text-xs text-[#1A1614]/60 font-medium">
                       <th className="py-3 px-5">Impact Metric</th>
                       <th className="py-3 px-4 text-right">Before</th>
                       <th className="py-3 px-4 text-center"></th>
@@ -205,49 +205,49 @@ export function SimulatorSection({ event }: SimulatorSectionProps) {
                       <th className="py-3 px-5 text-right">Change</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#142B46]/8 text-xs font-mono tabular-nums">
+                  <tbody className="divide-y divide-[#1A1614]/8 text-xs font-mono tabular-nums">
                     <tr>
-                      <td className="py-3 px-5 font-sans font-medium text-[#142B46]">Food Plates (+12% buffer)</td>
+                      <td className="py-3 px-5 font-sans font-medium text-[#1A1614]">Food Plates (+12% buffer)</td>
                       <td className="py-3 px-4 text-right">{result.before.foodPlates}</td>
-                      <td className="py-3 px-2 text-center text-[#142B46]/40"><ArrowRight className="w-3.5 h-3.5 mx-auto" /></td>
+                      <td className="py-3 px-2 text-center text-[#1A1614]/40"><ArrowRight className="w-3.5 h-3.5 mx-auto" /></td>
                       <td className="py-3 px-4 text-right font-semibold">{result.after.foodPlates}</td>
-                      <td className="py-3 px-5 text-right text-[#2C7E79]">
+                      <td className="py-3 px-5 text-right text-[#941C50]">
                         {result.deltas.foodPlates >= 0 ? `+${result.deltas.foodPlates}` : result.deltas.foodPlates}
                       </td>
                     </tr>
                     <tr>
-                      <td className="py-3 px-5 font-sans font-medium text-[#142B46]">Round Tables (8-seat)</td>
+                      <td className="py-3 px-5 font-sans font-medium text-[#1A1614]">Round Tables (8-seat)</td>
                       <td className="py-3 px-4 text-right">{result.before.tablesOf8}</td>
-                      <td className="py-3 px-2 text-center text-[#142B46]/40"><ArrowRight className="w-3.5 h-3.5 mx-auto" /></td>
+                      <td className="py-3 px-2 text-center text-[#1A1614]/40"><ArrowRight className="w-3.5 h-3.5 mx-auto" /></td>
                       <td className="py-3 px-4 text-right font-semibold">{result.after.tablesOf8}</td>
-                      <td className="py-3 px-5 text-right text-[#2C7E79]">
+                      <td className="py-3 px-5 text-right text-[#941C50]">
                         {result.deltas.tablesOf8 >= 0 ? `+${result.deltas.tablesOf8}` : result.deltas.tablesOf8}
                       </td>
                     </tr>
                     <tr>
-                      <td className="py-3 px-5 font-sans font-medium text-[#142B46]">Venue Capacity Fill</td>
+                      <td className="py-3 px-5 font-sans font-medium text-[#1A1614]">Venue Capacity Fill</td>
                       <td className="py-3 px-4 text-right">{result.before.venueUtilizationPct}%</td>
-                      <td className="py-3 px-2 text-center text-[#142B46]/40"><ArrowRight className="w-3.5 h-3.5 mx-auto" /></td>
+                      <td className="py-3 px-2 text-center text-[#1A1614]/40"><ArrowRight className="w-3.5 h-3.5 mx-auto" /></td>
                       <td className="py-3 px-4 text-right font-semibold">{result.after.venueUtilizationPct}%</td>
-                      <td className={`py-3 px-5 text-right font-sans font-medium ${result.after.venueStatus === 'Over Capacity' ? 'text-[#A50E0E]' : 'text-[#2C7E79]'}`}>
+                      <td className={`py-3 px-5 text-right font-sans font-medium ${result.after.venueStatus === 'Over Capacity' ? 'text-[#A50E0E]' : 'text-[#941C50]'}`}>
                         {result.after.venueStatus}
                       </td>
                     </tr>
                     <tr>
-                      <td className="py-3 px-5 font-sans font-medium text-[#142B46]">Per-Guest Budget</td>
+                      <td className="py-3 px-5 font-sans font-medium text-[#1A1614]">Per-Guest Budget</td>
                       <td className="py-3 px-4 text-right">{formatINR(result.before.perGuestBudget)}</td>
-                      <td className="py-3 px-2 text-center text-[#142B46]/40"><ArrowRight className="w-3.5 h-3.5 mx-auto" /></td>
+                      <td className="py-3 px-2 text-center text-[#1A1614]/40"><ArrowRight className="w-3.5 h-3.5 mx-auto" /></td>
                       <td className="py-3 px-4 text-right font-semibold">{formatINR(result.after.perGuestBudget)}</td>
-                      <td className="py-3 px-5 text-right text-[#2C7E79]">
+                      <td className="py-3 px-5 text-right text-[#941C50]">
                         {result.deltas.perGuestBudget >= 0 ? `+${formatINR(result.deltas.perGuestBudget)}` : formatINR(result.deltas.perGuestBudget)}
                       </td>
                     </tr>
                     <tr>
-                      <td className="py-3 px-5 font-sans font-medium text-[#142B46]">Setup Lead Time (hrs)</td>
+                      <td className="py-3 px-5 font-sans font-medium text-[#1A1614]">Setup Lead Time (hrs)</td>
                       <td className="py-3 px-4 text-right">{result.before.setupLeadHours}h</td>
-                      <td className="py-3 px-2 text-center text-[#142B46]/40"><ArrowRight className="w-3.5 h-3.5 mx-auto" /></td>
+                      <td className="py-3 px-2 text-center text-[#1A1614]/40"><ArrowRight className="w-3.5 h-3.5 mx-auto" /></td>
                       <td className="py-3 px-4 text-right font-semibold">{result.after.setupLeadHours}h</td>
-                      <td className="py-3 px-5 text-right text-[#2C7E79]">
+                      <td className="py-3 px-5 text-right text-[#941C50]">
                         {result.deltas.setupLeadHours >= 0 ? `+${result.deltas.setupLeadHours}h` : `${result.deltas.setupLeadHours}h`}
                       </td>
                     </tr>
@@ -255,26 +255,26 @@ export function SimulatorSection({ event }: SimulatorSectionProps) {
                 </table>
               </div>
 
-              <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-5">
-                <h3 className="font-display text-base font-semibold text-[#142B46] mb-3">Resource Comparison</h3>
+              <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-5">
+                <h3 className="font-display text-base font-semibold text-[#1A1614] mb-3">Resource Comparison</h3>
                 <div className="h-52">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={chartData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E8E0D1" vertical={false} />
-                      <XAxis dataKey="metric" tick={{ fontSize: 11, fill: '#142B46' }} axisLine={false} tickLine={false} />
-                      <YAxis tick={{ fontSize: 11, fill: '#142B46' }} axisLine={false} tickLine={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#FDF7E4" vertical={false} />
+                      <XAxis dataKey="metric" tick={{ fontSize: 11, fill: '#1A1614' }} axisLine={false} tickLine={false} />
+                      <YAxis tick={{ fontSize: 11, fill: '#1A1614' }} axisLine={false} tickLine={false} />
                       <Tooltip />
-                      <Bar dataKey="Before" fill="#8ED6D1" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="After" fill="#142B46" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="Before" fill="#E6C792" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="After" fill="#1A1614" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               </div>
 
-              <div className="bg-[#CBECE9]/35 border border-[#2C7E79]/20 rounded-xl p-5 space-y-1.5">
-                <p className="text-xs font-semibold text-[#142B46]">Recommended Adjustments</p>
+              <div className="bg-[#F7E8EE]/35 border border-[#941C50]/20 rounded-xl p-5 space-y-1.5">
+                <p className="text-xs font-semibold text-[#1A1614]">Recommended Adjustments</p>
                 {result.recommendations.map((rec, i) => (
-                  <p key={i} className="text-xs text-[#142B46]/80">• {rec}</p>
+                  <p key={i} className="text-xs text-[#1A1614]/80">• {rec}</p>
                 ))}
               </div>
             </>

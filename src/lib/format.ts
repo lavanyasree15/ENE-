@@ -37,3 +37,18 @@ export function daysUntil(dateStr: string): number | null {
   today.setHours(0, 0, 0, 0);
   return Math.round((target - today.getTime()) / 86400000);
 }
+
+export function formatDuration(startTime?: string, endTime?: string): string {
+  if (!startTime || !endTime) return 'Flexible';
+  const [sh, sm] = startTime.split(':').map(Number);
+  const [eh, em] = endTime.split(':').map(Number);
+  if ([sh, sm, eh, em].some((n) => !Number.isFinite(n))) return 'Flexible';
+  let diff = eh * 60 + em - (sh * 60 + sm);
+  if (diff <= 0) diff += 24 * 60;
+  const hrs = Math.floor(diff / 60);
+  const mins = diff % 60;
+  if (hrs === 0) return `${mins}m`;
+  if (mins === 0) return `${hrs}h`;
+  return `${hrs}h ${mins}m`;
+}
+

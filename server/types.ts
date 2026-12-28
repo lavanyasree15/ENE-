@@ -4,6 +4,7 @@ export type EventCategory =
   | 'Wedding'
   | 'College Fest'
   | 'Birthday'
+  | 'Workshop'
   | 'Corporate Event'
   | 'Farewell Party'
   | 'Conference'
@@ -21,7 +22,7 @@ export interface UserDoc {
   role: UserRole;
   organization: string;
   city: string;
-  preferredLanguage: 'English' | 'Telugu' | 'Hindi';
+  preferredLanguage: 'English' | 'Telugu' | 'Hindi' | 'Tamil' | 'Kannada';
   suspended: boolean;
   createdAt: string;
 }
@@ -33,7 +34,7 @@ export interface SafeUser {
   role: UserRole;
   organization: string;
   city: string;
-  preferredLanguage: 'English' | 'Telugu' | 'Hindi';
+  preferredLanguage: 'English' | 'Telugu' | 'Hindi' | 'Tamil' | 'Kannada';
   suspended: boolean;
   createdAt: string;
 }
@@ -200,7 +201,7 @@ export interface EventDoc {
   location: string;
   audienceType: string;
   purpose: string;
-  preferredLanguage: 'English' | 'Telugu' | 'Hindi';
+  preferredLanguage: 'English' | 'Telugu' | 'Hindi' | 'Tamil' | 'Kannada';
   themePreferences: string;
   status: EventStatus;
   dna?: EventDNA;
@@ -312,6 +313,268 @@ export interface AdminConfigDoc {
   claimedAt?: string;
 }
 
+export type DreamspaceEventType =
+  | 'Wedding'
+  | 'Engagement'
+  | 'Birthday'
+  | 'College Fest'
+  | 'Farewell'
+  | 'Corporate Event'
+  | 'Conference'
+  | 'Other';
+
+export type DreamspaceVenueType =
+  | 'Outdoor garden'
+  | 'Convention hall'
+  | 'Hotel ballroom'
+  | 'Open ground'
+  | 'Home'
+  | 'Other';
+
+export type DreamspaceBudgetCategory =
+  | 'Stage & Mandap'
+  | 'Entrance Decoration'
+  | 'Floral Decoration'
+  | 'Lighting'
+  | 'Guest Seating'
+  | 'Dining Decoration'
+  | 'Backdrop & Props'
+  | 'Installation & Labour'
+  | 'Transportation'
+  | 'Contingency';
+
+export type DreamspaceAreaKey =
+  | 'stage'
+  | 'entrance'
+  | 'seating'
+  | 'dining'
+  | 'lighting_overall';
+
+export type DreamspaceEditArea =
+  | 'stage'
+  | 'entrance'
+  | 'seating'
+  | 'dining'
+  | 'lighting'
+  | 'floral'
+  | 'backdrop';
+
+export interface DreamspaceVenueImage {
+  id: string;
+  filename: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  angleLabel: string;
+  url: string;
+  uploadedAt: string;
+}
+
+export interface DreamspaceCategoryCapMap {
+  'Stage & Mandap'?: number;
+  'Entrance Decoration'?: number;
+  'Floral Decoration'?: number;
+  Lighting?: number;
+  'Guest Seating'?: number;
+  'Dining Decoration'?: number;
+  'Backdrop & Props'?: number;
+  'Installation & Labour'?: number;
+  Transportation?: number;
+  Contingency?: number;
+}
+
+export interface DreamspaceMaterialQuantity {
+  item: string;
+  quantity: string;
+  unitEstimateINR: number;
+  category: DreamspaceBudgetCategory;
+  basis: string;
+}
+
+export interface DreamspaceBudgetAllocation {
+  category: DreamspaceBudgetCategory;
+  percentage: number;
+  allocatedAmount: number;
+  capAmount?: number;
+  capApplied: boolean;
+  rationale: string;
+}
+
+export interface DreamspaceBudgetPlan {
+  totalBudget: number;
+  currency: 'INR';
+  allocatedTotal: number;
+  remainingBuffer: number;
+  perGuestDecorINR: number;
+  venueAreaSqFt: number | null;
+  feasible: boolean;
+  feasibilityLevel: 'Comfortable' | 'Tight' | 'Challenging' | 'Infeasible';
+  warnings: string[];
+  alternatives: string[];
+  allocations: DreamspaceBudgetAllocation[];
+  materialQuantities: DreamspaceMaterialQuantity[];
+  disclaimer: string;
+  calculatedAt: string;
+}
+
+export interface DreamspaceEventDoc {
+  id: string;
+  ownerId: string;
+  linkedEventId?: string;
+  eventName: string;
+  eventType: DreamspaceEventType;
+  eventDate: string;
+  location: string;
+  expectedGuests: number;
+  totalBudget: number;
+  currency: 'INR';
+  categoryLimits: DreamspaceCategoryCapMap;
+  venueType: DreamspaceVenueType;
+  venueDimensions?: {
+    lengthFt?: number;
+    widthFt?: number;
+    heightFt?: number;
+  };
+  indoorOutdoor: 'Indoor' | 'Outdoor' | 'Hybrid';
+  venueImages: DreamspaceVenueImage[];
+  preferences: {
+    theme: string;
+    colors: string;
+    floralPreferences: string;
+    lightingStyle: string;
+    stageBackdrop: string;
+    styleDirection: 'Traditional' | 'Modern' | 'Fusion';
+    additionalInstructions: string;
+  };
+  budgetPlan: DreamspaceBudgetPlan;
+  selectedConceptId?: string;
+  comparisonVideo?: DreamspaceVideoAsset;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DreamspaceColorSwatch {
+  name: string;
+  hex: string;
+  usage: string;
+}
+
+export interface DreamspaceSectionDetail {
+  area: DreamspaceEditArea;
+  title: string;
+  description: string;
+  materials: string[];
+  estimatedQuantities: string[];
+  estimatedCostINR: number;
+  category: DreamspaceBudgetCategory;
+}
+
+export interface DreamspaceStoryboardScene {
+  sceneNumber: number;
+  title: string;
+  cameraMovement: string;
+  durationSec: number;
+  areaKey: DreamspaceAreaKey | 'venue_original' | 'hero_reveal';
+  narration: string;
+  prompt: string;
+}
+
+export interface DreamspaceImageAsset {
+  area: DreamspaceAreaKey;
+  label: string;
+  status: 'pending' | 'ready' | 'failed';
+  mode: 'live' | 'demo' | 'none';
+  url?: string;
+  filename?: string;
+  promptUsed?: string;
+  referenceUsed?: boolean;
+  labelText: string;
+  error?: string;
+  updatedAt: string;
+}
+
+export interface DreamspaceVideoAsset {
+  status: 'idle' | 'generating' | 'ready' | 'storyboard_preview' | 'failed';
+  mode: 'live' | 'storyboard_preview' | 'none';
+  url?: string;
+  filename?: string;
+  durationSec?: number;
+  labelText: string;
+  notice?: string;
+  error?: string;
+  updatedAt: string;
+}
+
+export interface DreamspaceConceptDoc {
+  conceptId: string;
+  dreamspaceEventId: string;
+  ownerId: string;
+  orderIndex: number;
+  conceptName: string;
+  tagline: string;
+  themeDescription: string;
+  styleTier: string;
+  generationMode: 'live' | 'demo';
+  colorPalette: DreamspaceColorSwatch[];
+  highlights: string[];
+  decorationSections: DreamspaceSectionDetail[];
+  materials: string[];
+  estimatedQuantities: Record<string, string>;
+  estimatedCosts: Record<DreamspaceBudgetCategory, number>;
+  budgetTotal: number;
+  remainingBudget: number;
+  imageGenerationPrompts: Record<DreamspaceAreaKey, string>;
+  videoStoryboard: DreamspaceStoryboardScene[];
+  images: Record<DreamspaceAreaKey, DreamspaceImageAsset>;
+  video: DreamspaceVideoAsset;
+  selected: boolean;
+  activeVersionIndex: number;
+  disclaimer: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DreamspaceVersionSnapshot {
+  conceptName: string;
+  themeDescription: string;
+  colorPalette: DreamspaceColorSwatch[];
+  decorationSections: DreamspaceSectionDetail[];
+  estimatedCosts: Record<DreamspaceBudgetCategory, number>;
+  budgetTotal: number;
+  remainingBudget: number;
+  images: Record<DreamspaceAreaKey, DreamspaceImageAsset>;
+}
+
+export interface DreamspaceVersionDoc {
+  id: string;
+  conceptId: string;
+  dreamspaceEventId: string;
+  ownerId: string;
+  versionNumber: number;
+  label: string;
+  instruction?: string;
+  editedArea?: DreamspaceEditArea;
+  costDeltaINR: number;
+  snapshot: DreamspaceVersionSnapshot;
+  createdAt: string;
+}
+
+export interface DreamspaceJobDoc {
+  id: string;
+  ownerId: string;
+  dreamspaceEventId: string;
+  conceptId?: string;
+  type: 'concept_images' | 'area_image' | 'concept_video' | 'comparison_video';
+  status: 'queued' | 'running' | 'completed' | 'failed';
+  progressPct: number;
+  stageMessage: string;
+  mode?: 'live' | 'demo' | 'storyboard_preview';
+  targetArea?: DreamspaceAreaKey;
+  error?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface DatabaseSchema {
   users: UserDoc[];
   events: EventDoc[];
@@ -324,4 +587,8 @@ export interface DatabaseSchema {
   savedIdeas: SavedIdeaDoc[];
   activityLog: ActivityLogDoc[];
   adminConfig?: AdminConfigDoc;
+  dreamspaceEvents: DreamspaceEventDoc[];
+  dreamspaceConcepts: DreamspaceConceptDoc[];
+  dreamspaceVersions: DreamspaceVersionDoc[];
+  dreamspaceJobs: DreamspaceJobDoc[];
 }

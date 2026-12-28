@@ -16,9 +16,9 @@ export function EventDnaSection({ event, onEventUpdated }: EventDnaSectionProps)
 
   if (!event) {
     return (
-      <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-10 text-center">
-        <h2 className="font-display text-2xl font-semibold text-[#142B46] mb-2">Event DNA & Vibe Matcher</h2>
-        <p className="text-sm text-[#142B46]/70">Create or select an event to generate a tailored identity.</p>
+      <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-10 text-center">
+        <h2 className="font-display text-2xl font-semibold text-[#1A1614] mb-2">Vibe Matcher</h2>
+        <p className="text-sm text-[#1A1614]/70">Create or select an event to generate a tailored identity.</p>
       </div>
     );
   }
@@ -44,7 +44,7 @@ export function EventDnaSection({ event, onEventUpdated }: EventDnaSectionProps)
       });
       onEventUpdated({ ...event, dna: res.dna });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to generate Event DNA.');
+      setError(err instanceof Error ? err.message : 'Unable to generate Vibe Match.');
     } finally {
       setLoading(false);
     }
@@ -56,33 +56,33 @@ export function EventDnaSection({ event, onEventUpdated }: EventDnaSectionProps)
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-[#2C7E79] mb-1">
+          <p className="text-xs font-medium text-[#941C50] mb-1">
             {event.name} · {event.category} · {formatINR(event.budget)}
           </p>
-          <h1 className="font-display text-3xl font-semibold text-[#142B46] tracking-tight">
-            AI Event DNA & Vibe Matcher
+          <h1 className="font-display text-3xl font-semibold text-[#1A1614] tracking-tight">
+            Vibe Matcher
           </h1>
         </div>
         <button
           type="button"
           onClick={handleGenerate}
           disabled={loading}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#142B46] text-[#F5F0E6] text-xs font-semibold hover:bg-[#1E3B5E] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1A1614] text-[#FFFCF4] text-xs font-semibold hover:bg-[#2E2724] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           {loading ? (
             <Loader2 className="w-4 h-4 animate-spin" />
           ) : dna ? (
             <RefreshCw className="w-4 h-4" />
           ) : (
-            <Wand2 className="w-4 h-4 text-[#E6A64C]" />
+            <Wand2 className="w-4 h-4 text-[#C59E5B]" />
           )}
-          {loading ? 'Crafting Event DNA…' : dna ? 'Regenerate DNA' : 'Generate Event DNA'}
+          {loading ? 'Matching your vibe…' : dna ? 'Regenerate Vibe Match' : 'Match My Vibe'}
         </button>
       </div>
 
       {/* Direction Input */}
-      <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-5">
-        <label htmlFor="dna-vibe" className="block text-xs font-medium text-[#142B46]/75 mb-2">
+      <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-5">
+        <label htmlFor="dna-vibe" className="block text-xs font-medium text-[#1A1614]/75 mb-2">
           Creative Direction / Theme Preference
         </label>
         <input
@@ -91,7 +91,7 @@ export function EventDnaSection({ event, onEventUpdated }: EventDnaSectionProps)
           value={customVibe}
           onChange={(e) => setCustomVibe(e.target.value)}
           placeholder="e.g. Understated coastal dusk, brass lanterns, nostalgic vinyl..."
-          className="w-full px-3.5 py-2.5 rounded-lg bg-[#F5F0E6] border border-[#142B46]/20 text-sm"
+          className="w-full px-3.5 py-2.5 rounded-lg bg-[#FFFCF4] border border-[#1A1614]/20 text-sm"
         />
       </div>
 
@@ -102,10 +102,10 @@ export function EventDnaSection({ event, onEventUpdated }: EventDnaSectionProps)
       )}
 
       {loading && (
-        <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-12 text-center">
-          <div className="w-10 h-10 rounded-full border-2 border-[#142B46]/15 border-t-[#E6A64C] animate-spin mx-auto mb-4" />
-          <p className="font-display text-lg text-[#142B46]">Designing your event identity</p>
-          <p className="text-xs text-[#142B46]/60 mt-1">
+        <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-12 text-center">
+          <div className="w-10 h-10 rounded-full border-2 border-[#1A1614]/15 border-t-[#C59E5B] animate-spin mx-auto mb-4" />
+          <p className="font-display text-lg text-[#1A1614]">Designing your event identity</p>
+          <p className="text-xs text-[#1A1614]/60 mt-1">
             Balancing color palette, decor, music, and activities for {event.expectedGuests} guests.
           </p>
         </div>
@@ -114,24 +114,24 @@ export function EventDnaSection({ event, onEventUpdated }: EventDnaSectionProps)
       {!loading && dna && (
         <div className="space-y-6">
           {/* Theme Banner */}
-          <div className="bg-[#142B46] text-[#F5F0E6] rounded-xl p-7">
-            <p className="text-xs text-[#8ED6D1] mb-2">Generated Identity</p>
-            <h2 className="font-display text-3xl font-semibold text-[#FCF9F4] mb-3">{dna.themeName}</h2>
-            <p className="text-sm text-[#F5F0E6]/80 leading-relaxed max-w-3xl">{dna.themeSummary}</p>
-            <p className="text-xs text-[#E6A64C] mt-4">Ambience: {dna.ambience}</p>
+          <div className="bg-[#1A1614] text-[#FFFCF4] rounded-xl p-7">
+            <p className="text-xs text-[#E6C792] mb-2">Generated Identity</p>
+            <h2 className="font-display text-3xl font-semibold text-[#FFFFFF] mb-3">{dna.themeName}</h2>
+            <p className="text-sm text-[#FFFCF4]/80 leading-relaxed max-w-3xl">{dna.themeSummary}</p>
+            <p className="text-xs text-[#C59E5B] mt-4">Ambience: {dna.ambience}</p>
           </div>
 
           {/* Color Palette */}
           <div>
-            <h3 className="font-display text-lg font-semibold text-[#142B46] mb-3">Color Palette</h3>
+            <h3 className="font-display text-lg font-semibold text-[#1A1614] mb-3">Color Palette</h3>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {dna.colorPalette.map((swatch) => (
-                <div key={swatch.hex + swatch.name} className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl overflow-hidden">
+                <div key={swatch.hex + swatch.name} className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl overflow-hidden">
                   <div className="h-24 w-full" style={{ backgroundColor: swatch.hex }} />
                   <div className="p-4">
-                    <p className="font-semibold text-sm text-[#142B46]">{swatch.name}</p>
-                    <p className="font-mono text-xs text-[#142B46]/60 mt-0.5">{swatch.hex}</p>
-                    <p className="text-xs text-[#142B46]/70 mt-2 leading-relaxed">{swatch.usage}</p>
+                    <p className="font-semibold text-sm text-[#1A1614]">{swatch.name}</p>
+                    <p className="font-mono text-xs text-[#1A1614]/60 mt-0.5">{swatch.hex}</p>
+                    <p className="text-xs text-[#1A1614]/70 mt-2 leading-relaxed">{swatch.usage}</p>
                   </div>
                 </div>
               ))}
@@ -140,11 +140,11 @@ export function EventDnaSection({ event, onEventUpdated }: EventDnaSectionProps)
 
           {/* Structured Identity Details */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-6">
-              <h3 className="font-display text-lg font-semibold text-[#142B46] mb-3">Decoration Ideas</h3>
-              <ul className="space-y-2.5 text-sm text-[#142B46]/80">
+            <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-6">
+              <h3 className="font-display text-lg font-semibold text-[#1A1614] mb-3">Decoration Ideas</h3>
+              <ul className="space-y-2.5 text-sm text-[#1A1614]/80">
                 {dna.decorationIdeas.map((item, idx) => (
-                  <li key={idx} className="pb-2.5 border-b border-[#142B46]/8 last:border-0 last:pb-0">
+                  <li key={idx} className="pb-2.5 border-b border-[#1A1614]/8 last:border-0 last:pb-0">
                     {item}
                   </li>
                 ))}
@@ -152,11 +152,11 @@ export function EventDnaSection({ event, onEventUpdated }: EventDnaSectionProps)
             </div>
 
             {dna.venueArrangements && dna.venueArrangements.length > 0 && (
-              <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-6">
-                <h3 className="font-display text-lg font-semibold text-[#142B46] mb-3">Venue Arrangements & Layout</h3>
-                <ul className="space-y-2.5 text-sm text-[#142B46]/80">
+              <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-6">
+                <h3 className="font-display text-lg font-semibold text-[#1A1614] mb-3">Venue Arrangements & Layout</h3>
+                <ul className="space-y-2.5 text-sm text-[#1A1614]/80">
                   {dna.venueArrangements.map((item, idx) => (
-                    <li key={idx} className="pb-2.5 border-b border-[#142B46]/8 last:border-0 last:pb-0">
+                    <li key={idx} className="pb-2.5 border-b border-[#1A1614]/8 last:border-0 last:pb-0">
                       {item}
                     </li>
                   ))}
@@ -164,34 +164,34 @@ export function EventDnaSection({ event, onEventUpdated }: EventDnaSectionProps)
               </div>
             )}
 
-            <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-6">
-              <h3 className="font-display text-lg font-semibold text-[#142B46] mb-3">Activity Suggestions</h3>
-              <ul className="space-y-2.5 text-sm text-[#142B46]/80">
+            <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-6">
+              <h3 className="font-display text-lg font-semibold text-[#1A1614] mb-3">Activity Suggestions</h3>
+              <ul className="space-y-2.5 text-sm text-[#1A1614]/80">
                 {dna.activitySuggestions.map((item, idx) => (
-                  <li key={idx} className="pb-2.5 border-b border-[#142B46]/8 last:border-0 last:pb-0">
+                  <li key={idx} className="pb-2.5 border-b border-[#1A1614]/8 last:border-0 last:pb-0">
                     {item}
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-6">
-              <h3 className="font-display text-lg font-semibold text-[#142B46] mb-3">Music Suggestions</h3>
-              <ul className="space-y-2 text-sm text-[#142B46]/80">
+            <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-6">
+              <h3 className="font-display text-lg font-semibold text-[#1A1614] mb-3">Music Suggestions</h3>
+              <ul className="space-y-2 text-sm text-[#1A1614]/80">
                 {dna.musicSuggestions.map((item, idx) => (
                   <li key={idx}>• {item}</li>
                 ))}
               </ul>
             </div>
 
-            <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-6 space-y-4">
+            <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-6 space-y-4">
               <div>
-                <h3 className="font-display text-lg font-semibold text-[#142B46] mb-1">Dress Code</h3>
-                <p className="text-sm text-[#142B46]/80 leading-relaxed">{dna.dressCode}</p>
+                <h3 className="font-display text-lg font-semibold text-[#1A1614] mb-1">Dress Code</h3>
+                <p className="text-sm text-[#1A1614]/80 leading-relaxed">{dna.dressCode}</p>
               </div>
-              <div className="pt-3 border-t border-[#142B46]/10">
-                <h3 className="font-display text-lg font-semibold text-[#142B46] mb-1">Invitation Style</h3>
-                <p className="text-sm text-[#142B46]/80 leading-relaxed">{dna.invitationStyle}</p>
+              <div className="pt-3 border-t border-[#1A1614]/10">
+                <h3 className="font-display text-lg font-semibold text-[#1A1614] mb-1">Invitation Style</h3>
+                <p className="text-sm text-[#1A1614]/80 leading-relaxed">{dna.invitationStyle}</p>
               </div>
             </div>
           </div>
@@ -199,9 +199,9 @@ export function EventDnaSection({ event, onEventUpdated }: EventDnaSectionProps)
       )}
 
       {!loading && !dna && (
-        <div className="bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-10 text-center">
-          <p className="text-sm text-[#142B46]/70">
-            Click <span className="font-semibold text-[#142B46]">Generate Event DNA</span> above to create a personalized theme, palette, decor, music, and invitation concept tailored to this event.
+        <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-10 text-center">
+          <p className="text-sm text-[#1A1614]/70">
+            Click <span className="font-semibold text-[#1A1614]">Match My Vibe</span> above to create a personalized theme, palette, decor, music, and invitation concept tailored to this event.
           </p>
         </div>
       )}

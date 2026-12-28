@@ -22,9 +22,9 @@ const FORMATS: Record<FormatKey, { label: string; width: number; height: number 
 };
 
 const VISUAL_THEMES = [
-  { id: 'ocean', label: 'Ocean Twilight', overlay: 'rgba(14,31,51,0.72)', accent: '#8ED6D1', text: '#FCF9F4' },
-  { id: 'gold', label: 'Lantern Gold', overlay: 'rgba(20,43,70,0.68)', accent: '#E6A64C', text: '#FCF9F4' },
-  { id: 'cream', label: 'Editorial Cream', overlay: 'rgba(245,240,230,0.82)', accent: '#142B46', text: '#142B46' },
+  { id: 'ocean', label: 'Ocean Twilight', overlay: 'rgba(14,31,51,0.72)', accent: '#E6C792', text: '#FFFFFF' },
+  { id: 'gold', label: 'Lantern Gold', overlay: 'rgba(20,43,70,0.68)', accent: '#C59E5B', text: '#FFFFFF' },
+  { id: 'cream', label: 'Editorial Cream', overlay: 'rgba(245,240,230,0.82)', accent: '#1A1614', text: '#1A1614' },
 ];
 
 export function PosterStudioSection({ event, onEventUpdated }: PosterStudioSectionProps) {
@@ -162,7 +162,7 @@ export function PosterStudioSection({ event, onEventUpdated }: PosterStudioSecti
       renderOverlay();
     };
     img.onerror = () => {
-      ctx.fillStyle = '#142B46';
+      ctx.fillStyle = '#1A1614';
       ctx.fillRect(0, 0, spec.width, spec.height);
       renderOverlay();
     };
@@ -216,17 +216,17 @@ export function PosterStudioSection({ event, onEventUpdated }: PosterStudioSecti
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-semibold text-[#142B46] tracking-tight">
+          <h1 className="font-display text-3xl font-semibold text-[#1A1614] tracking-tight">
             Poster & Invitation Studio
           </h1>
-          <p className="text-sm text-[#142B46]/70 mt-1">
+          <p className="text-sm text-[#1A1614]/70 mt-1">
             Compose downloadable social posters with curated event backdrops, AI-written copy, and accurate event overlays.
           </p>
         </div>
         <button
           type="button"
           onClick={handleDownload}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#142B46] text-[#F5F0E6] text-xs font-semibold hover:bg-[#1E3B5E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1A1614] text-[#FFFCF4] text-xs font-semibold hover:bg-[#2E2724] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Download className="w-4 h-4" />
           Download PNG
@@ -234,7 +234,7 @@ export function PosterStudioSection({ event, onEventUpdated }: PosterStudioSecti
       </div>
 
       {/* Honest Backdrop Labeling */}
-      <p className="text-xs text-[#142B46]/65 bg-[#FCF9F4] border border-[#142B46]/10 rounded-lg px-4 py-2.5">
+      <p className="text-xs text-[#1A1614]/65 bg-[#FFFFFF] border border-[#1A1614]/10 rounded-lg px-4 py-2.5">
         Backdrops use curated high-resolution event photography stored locally; typography and invitation copy are rendered live via HTML5 Canvas. Custom live image-generation API integration can be connected in production via environment secrets.
       </p>
 
@@ -242,13 +242,13 @@ export function PosterStudioSection({ event, onEventUpdated }: PosterStudioSecti
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Controls */}
-        <div className="lg:col-span-5 bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-6 space-y-5">
+        <div className="lg:col-span-5 bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-6 space-y-5">
           <div>
-            <label className="block text-xs font-medium text-[#142B46]/75 mb-1.5">Poster Format</label>
+            <label className="block text-xs font-medium text-[#1A1614]/75 mb-1.5">Poster Format</label>
             <select
               value={format}
               onChange={(e) => setFormat(e.target.value as FormatKey)}
-              className="w-full px-3 py-2 rounded-lg bg-[#F5F0E6] border border-[#142B46]/20 text-sm"
+              className="w-full px-3 py-2 rounded-lg bg-[#FFFCF4] border border-[#1A1614]/20 text-sm"
             >
               {(Object.entries(FORMATS) as Array<[FormatKey, { label: string }]>).map(([k, v]) => (
                 <option key={k} value={k}>{v.label}</option>
@@ -257,7 +257,7 @@ export function PosterStudioSection({ event, onEventUpdated }: PosterStudioSecti
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#142B46]/75 mb-1.5">Visual Theme</label>
+            <label className="block text-xs font-medium text-[#1A1614]/75 mb-1.5">Visual Theme</label>
             <div className="grid grid-cols-3 gap-2">
               {VISUAL_THEMES.map((t) => (
                 <button
@@ -266,8 +266,8 @@ export function PosterStudioSection({ event, onEventUpdated }: PosterStudioSecti
                   onClick={() => setThemeId(t.id)}
                   className={`py-2 px-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                     themeId === t.id
-                      ? 'bg-[#142B46] text-[#F5F0E6] border-[#142B46]'
-                      : 'bg-[#F5F0E6] text-[#142B46] border-[#142B46]/15'
+                      ? 'bg-[#1A1614] text-[#FFFCF4] border-[#1A1614]'
+                      : 'bg-[#FFFCF4] text-[#1A1614] border-[#1A1614]/15'
                   }`}
                 >
                   {t.label}
@@ -277,7 +277,7 @@ export function PosterStudioSection({ event, onEventUpdated }: PosterStudioSecti
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#142B46]/75 mb-1.5">Photography Backdrop</label>
+            <label className="block text-xs font-medium text-[#1A1614]/75 mb-1.5">Photography Backdrop</label>
             <div className="grid grid-cols-3 gap-2">
               {POSTER_BACKDROPS.map((b) => (
                 <button
@@ -285,7 +285,7 @@ export function PosterStudioSection({ event, onEventUpdated }: PosterStudioSecti
                   type="button"
                   onClick={() => setBackdropSrc(b.src)}
                   className={`relative h-14 rounded-lg overflow-hidden border-2 transition-colors cursor-pointer ${
-                    backdropSrc === b.src ? 'border-[#E6A64C]' : 'border-transparent'
+                    backdropSrc === b.src ? 'border-[#C59E5B]' : 'border-transparent'
                   }`}
                   title={b.label}
                 >
@@ -295,34 +295,34 @@ export function PosterStudioSection({ event, onEventUpdated }: PosterStudioSecti
             </div>
           </div>
 
-          <div className="space-y-3 pt-2 border-t border-[#142B46]/10">
+          <div className="space-y-3 pt-2 border-t border-[#1A1614]/10">
             <div>
-              <label className="block text-xs font-medium text-[#142B46]/75 mb-1">Event Title</label>
-              <input value={title} onChange={(e) => setTitle(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F5F0E6] border border-[#142B46]/20 text-sm" />
+              <label className="block text-xs font-medium text-[#1A1614]/75 mb-1">Event Title</label>
+              <input value={title} onChange={(e) => setTitle(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#FFFCF4] border border-[#1A1614]/20 text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#142B46]/75 mb-1">Tagline</label>
-              <input value={tagline} onChange={(e) => setTagline(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F5F0E6] border border-[#142B46]/20 text-sm" />
+              <label className="block text-xs font-medium text-[#1A1614]/75 mb-1">Tagline</label>
+              <input value={tagline} onChange={(e) => setTagline(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#FFFCF4] border border-[#1A1614]/20 text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#142B46]/75 mb-1">Date & Time</label>
-              <input value={dateLine} onChange={(e) => setDateLine(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F5F0E6] border border-[#142B46]/20 text-sm" />
+              <label className="block text-xs font-medium text-[#1A1614]/75 mb-1">Date & Time</label>
+              <input value={dateLine} onChange={(e) => setDateLine(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#FFFCF4] border border-[#1A1614]/20 text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#142B46]/75 mb-1">Venue</label>
-              <input value={venueLine} onChange={(e) => setVenueLine(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F5F0E6] border border-[#142B46]/20 text-sm" />
+              <label className="block text-xs font-medium text-[#1A1614]/75 mb-1">Venue</label>
+              <input value={venueLine} onChange={(e) => setVenueLine(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#FFFCF4] border border-[#1A1614]/20 text-sm" />
             </div>
           </div>
 
           <div>
-            <label htmlFor="invite-language" className="block text-xs font-medium text-[#142B46]/75 mb-1.5">
+            <label htmlFor="invite-language" className="block text-xs font-medium text-[#1A1614]/75 mb-1.5">
               Invitation Language (Multilingual)
             </label>
             <select
               id="invite-language"
               value={contentLanguage}
               onChange={(e) => setContentLanguage(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg bg-[#F5F0E6] border border-[#142B46]/20 text-sm"
+              className="w-full px-3 py-2 rounded-lg bg-[#FFFCF4] border border-[#1A1614]/20 text-sm"
             >
               {INVITE_LANGUAGES.map((lang) => (
                 <option key={lang} value={lang}>{lang}</option>
@@ -334,23 +334,23 @@ export function PosterStudioSection({ event, onEventUpdated }: PosterStudioSecti
             type="button"
             onClick={handleGenerateCopy}
             disabled={loading}
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-[#E6A64C] text-[#0E1F33] text-xs font-semibold hover:bg-[#edb462] disabled:opacity-60 cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-[#C59E5B] text-[#14100F] text-xs font-semibold hover:bg-[#D6B06E] disabled:opacity-60 cursor-pointer"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
             Generate WhatsApp, Email & Social Copy
           </button>
 
           {concept && (
-            <div className="p-4 rounded-lg bg-[#F5F0E6] border border-[#142B46]/10 space-y-3 text-xs">
+            <div className="p-4 rounded-lg bg-[#FFFCF4] border border-[#1A1614]/10 space-y-3 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex gap-1 bg-[#E8E0D1] p-0.5 rounded-md">
+                <div className="flex gap-1 bg-[#FDF7E4] p-0.5 rounded-md">
                   {(['whatsapp', 'email', 'social'] as const).map((ch) => (
                     <button
                       key={ch}
                       type="button"
                       onClick={() => setCopyTab(ch)}
                       className={`px-2.5 py-1 rounded text-[11px] font-semibold capitalize cursor-pointer ${
-                        copyTab === ch ? 'bg-[#FCF9F4] text-[#142B46] shadow-sm' : 'text-[#142B46]/70'
+                        copyTab === ch ? 'bg-[#FFFFFF] text-[#1A1614] shadow-sm' : 'text-[#1A1614]/70'
                       }`}
                     >
                       {ch}
@@ -358,31 +358,31 @@ export function PosterStudioSection({ event, onEventUpdated }: PosterStudioSecti
                   ))}
                 </div>
                 {concept.language && (
-                  <span className="text-[11px] font-medium text-[#2C7E79]">{concept.language}</span>
+                  <span className="text-[11px] font-medium text-[#941C50]">{concept.language}</span>
                 )}
               </div>
 
               {copyTab === 'whatsapp' && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-[#142B46]">WhatsApp Message</span>
+                    <span className="font-semibold text-[#1A1614]">WhatsApp Message</span>
                     <button
                       type="button"
                       onClick={() => copyChannel('wa', concept.whatsappBlurb || `${title}\n${dateLine}\n${venueLine}`)}
-                      className="inline-flex items-center gap-1 text-[#2C7E79] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[#941C50] hover:underline cursor-pointer"
                     >
                       {copied === 'wa' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                       {copied === 'wa' ? 'Copied' : 'Copy'}
                     </button>
                   </div>
-                  <p className="text-[#142B46]/80 leading-relaxed whitespace-pre-line">{concept.whatsappBlurb}</p>
+                  <p className="text-[#1A1614]/80 leading-relaxed whitespace-pre-line">{concept.whatsappBlurb}</p>
                 </div>
               )}
 
               {copyTab === 'email' && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-[#142B46]">Email Invitation</span>
+                    <span className="font-semibold text-[#1A1614]">Email Invitation</span>
                     <button
                       type="button"
                       onClick={() =>
@@ -391,16 +391,16 @@ export function PosterStudioSection({ event, onEventUpdated }: PosterStudioSecti
                           `Subject: ${concept.emailSubject || title}\n\n${concept.emailBody || concept.invitationCopy}`
                         )
                       }
-                      className="inline-flex items-center gap-1 text-[#2C7E79] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[#941C50] hover:underline cursor-pointer"
                     >
                       {copied === 'em' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                       {copied === 'em' ? 'Copied' : 'Copy'}
                     </button>
                   </div>
-                  <p className="font-semibold text-[#142B46]/90">
+                  <p className="font-semibold text-[#1A1614]/90">
                     Subject: {concept.emailSubject || `You're Invited: ${title}`}
                   </p>
-                  <p className="text-[#142B46]/80 leading-relaxed whitespace-pre-line">
+                  <p className="text-[#1A1614]/80 leading-relaxed whitespace-pre-line">
                     {concept.emailBody || concept.invitationCopy}
                   </p>
                 </div>
@@ -409,7 +409,7 @@ export function PosterStudioSection({ event, onEventUpdated }: PosterStudioSecti
               {copyTab === 'social' && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-[#142B46]">Social Media Post</span>
+                    <span className="font-semibold text-[#1A1614]">Social Media Post</span>
                     <button
                       type="button"
                       onClick={() =>
@@ -418,24 +418,24 @@ export function PosterStudioSection({ event, onEventUpdated }: PosterStudioSecti
                           `${concept.socialCaption || concept.invitationCopy}\n\n${(concept.socialHashtags || []).join(' ')}`
                         )
                       }
-                      className="inline-flex items-center gap-1 text-[#2C7E79] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[#941C50] hover:underline cursor-pointer"
                     >
                       {copied === 'soc' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                       {copied === 'soc' ? 'Copied' : 'Copy'}
                     </button>
                   </div>
-                  <p className="text-[#142B46]/80 leading-relaxed whitespace-pre-line">
+                  <p className="text-[#1A1614]/80 leading-relaxed whitespace-pre-line">
                     {concept.socialCaption || concept.invitationCopy}
                   </p>
                   {concept.socialHashtags && concept.socialHashtags.length > 0 && (
-                    <p className="text-[#2C7E79] font-medium">
+                    <p className="text-[#941C50] font-medium">
                       {concept.socialHashtags.map((h) => (h.startsWith('#') ? h : `#${h}`)).join(' ')}
                     </p>
                   )}
                 </div>
               )}
 
-              <p className="text-[#142B46]/60 pt-2 border-t border-[#142B46]/10">
+              <p className="text-[#1A1614]/60 pt-2 border-t border-[#1A1614]/10">
                 Design tip: {concept.layoutTip}
               </p>
             </div>
@@ -443,12 +443,12 @@ export function PosterStudioSection({ event, onEventUpdated }: PosterStudioSecti
         </div>
 
         {/* Live Canvas Preview */}
-        <div className="lg:col-span-7 bg-[#FCF9F4] border border-[#142B46]/10 rounded-xl p-6 flex flex-col items-center justify-center">
+        <div className="lg:col-span-7 bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-6 flex flex-col items-center justify-center">
           <canvas
             ref={canvasRef}
-            className="max-w-full max-h-[620px] w-auto h-auto rounded-lg shadow-lg border border-[#142B46]/15"
+            className="max-w-full max-h-[620px] w-auto h-auto rounded-lg shadow-lg border border-[#1A1614]/15"
           />
-          <p className="text-xs font-mono text-[#142B46]/55 mt-3 tabular-nums">
+          <p className="text-xs font-mono text-[#1A1614]/55 mt-3 tabular-nums">
             {FORMATS[format].width} × {FORMATS[format].height} px · PNG export
           </p>
         </div>

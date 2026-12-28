@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
-import { ArrowRight, ArrowUpRight, Check, Play, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowRight, ArrowUpRight, Globe, Languages, Mail, MapPin } from 'lucide-react';
 import { formatINR } from '../lib/format';
 import { CINEMATIC_REEL_SCENES, EVENT_MEDIA } from '../lib/media';
 import type { EventCategory } from '../lib/types';
@@ -35,7 +35,16 @@ const SHOWCASE_CATEGORIES: Array<{
     meta: 'Courtyard · Heritage · Coastal',
     startingPrice: 450000,
     image: EVENT_MEDIA.wedding,
-    span: 'md:col-span-2',
+    span: 'md:col-span-1',
+  },
+  {
+    category: 'Workshop',
+    title: 'Workshops & Masterclasses',
+    subtitle: 'Hands-on session schedules, breakout seating, participant kits, coffee breaks, and digital certificates.',
+    meta: 'Interactive · 20–200 learners',
+    startingPrice: 65000,
+    image: EVENT_MEDIA.heroGala,
+    span: 'md:col-span-1',
   },
   {
     category: 'College Fest',
@@ -75,43 +84,10 @@ const SHOWCASE_CATEGORIES: Array<{
   },
 ];
 
-const FEATURE_STORIES = [
-  {
-    id: 'story-courtyard',
-    category: 'Wedding' as EventCategory,
-    title: 'The Courtyard Vows',
-    location: 'Hyderabad · 450 Guests',
-    duration: 'Multi-day reel preview',
-    summary: 'Fairy-lit stone arches, reflective pool seating, jasmine mandap drapery, and warm brass acoustics planned down to the minute.',
-    image: EVENT_MEDIA.heroCourtyard,
-    sceneIndex: 0,
-  },
-  {
-    id: 'story-coastal',
-    category: 'Cultural Gala' as EventCategory,
-    title: 'Twilight by the Water',
-    location: 'Goa & Visakhapatnam · 280 Guests',
-    duration: 'Evening gala preview',
-    summary: 'Long linen dining tables under amber festoon lights, coastal breezes, live strings, and sunset cocktail choreography.',
-    image: EVENT_MEDIA.heroCoastal,
-    sceneIndex: 2,
-  },
-  {
-    id: 'story-lawn',
-    category: 'Celebration' as EventCategory,
-    title: 'Garden Acoustic Pavilion',
-    location: 'Bengaluru · 220 Guests',
-    duration: 'Open-air reel preview',
-    summary: 'Floral welcome archways, live unplugged stage sets, effortless guest flow, and candlelit dinner tables.',
-    image: EVENT_MEDIA.heroGala,
-    sceneIndex: 1,
-  },
-];
-
 const CAPABILITIES = [
   {
     num: '01.',
-    title: 'Event DNA & Vibe Matcher',
+    title: 'Vibe Matcher',
     desc: 'Generate a cohesive creative direction tailored to budget, audience, and language—complete with palette swatches, decor direction, dress code, music cues, and invitation style.',
   },
   {
@@ -131,21 +107,10 @@ const CAPABILITIES = [
   },
 ];
 
-const SAMPLE_SPLITS = [
-  { label: 'Food & Catering', pct: 30, color: '#941C50' },
-  { label: 'Venue & Power', pct: 22, color: '#1A1614' },
-  { label: 'Decoration & Light', pct: 18, color: '#C59E5B' },
-  { label: 'Entertainment & Sound', pct: 16, color: '#A46C6A' },
-  { label: 'Photography & Media', pct: 9, color: '#6E5F58' },
-  { label: 'Contingency Reserve', pct: 5, color: '#D7C7B7' },
-];
-
 export function LandingPage({ onOpenAuth, onOpenBookEvent }: LandingPageProps) {
   const [scrolled, setScrolled] = useState(false);
   const [heroIndex, setHeroIndex] = useState(0);
-  const [previewStory, setPreviewStory] = useState<(typeof FEATURE_STORIES)[number] | null>(null);
-  const [sampleBudget, setSampleBudget] = useState(350000);
-  const [sampleGuests, setSampleGuests] = useState(250);
+  const [aboutExpanded, setAboutExpanded] = useState(false);
 
   useEffect(() => {
     function onScroll() {
@@ -169,7 +134,7 @@ export function LandingPage({ onOpenAuth, onOpenBookEvent }: LandingPageProps) {
         }`}
       >
         <div className="max-w-7xl mx-auto px-6 h-[72px] flex items-center justify-between gap-8">
-          <a href="#top" className="flex items-center gap-2.5 shrink-0 group">
+          <a href="#home" className="flex items-center gap-2.5 shrink-0 group">
             <span
               aria-hidden="true"
               className="w-8 h-8 rounded-lg bg-[#941C50] border border-[#C59E5B]/60 text-[#FFFCF4] font-display font-bold text-base flex items-center justify-center shrink-0"
@@ -187,8 +152,8 @@ export function LandingPage({ onOpenAuth, onOpenBookEvent }: LandingPageProps) {
           </a>
 
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#FFFCF4]/90">
-            <a href="#stories" className="hover:text-[#E6C792] transition-colors whitespace-nowrap shrink-0">
-              Stories
+            <a href="#home" className="hover:text-[#E6C792] transition-colors whitespace-nowrap shrink-0">
+              Home
             </a>
             <a href="#how-it-works" className="hover:text-[#E6C792] transition-colors whitespace-nowrap shrink-0">
               How It Works
@@ -196,27 +161,30 @@ export function LandingPage({ onOpenAuth, onOpenBookEvent }: LandingPageProps) {
             <a href="#celebrations" className="hover:text-[#E6C792] transition-colors whitespace-nowrap shrink-0">
               Celebrations
             </a>
+            <a href="#about" className="hover:text-[#E6C792] transition-colors whitespace-nowrap shrink-0">
+              About
+            </a>
             <button
               type="button"
-              onClick={() => onOpenAuth('login')}
+              onClick={() => onOpenBookEvent()}
               className="hover:text-[#E6C792] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Sign In
+              Plan an Event
             </button>
           </nav>
 
           <button
             type="button"
-            onClick={() => onOpenBookEvent()}
+            onClick={() => onOpenAuth('login')}
             className="px-4 py-2 rounded-lg bg-[#C59E5B] text-[#14100F] text-sm font-semibold hover:bg-[#D6B06E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Plan an Event
+            Sign In
           </button>
         </div>
       </header>
 
       {/* Full-Bleed Cinematic Motion Hero */}
-      <section id="top" className="relative w-full min-h-[100svh] flex flex-col justify-end">
+      <section id="home" className="relative w-full min-h-[100svh] flex flex-col justify-end">
         <CinematicReel
           scenes={CINEMATIC_REEL_SCENES}
           activeIndex={heroIndex}
@@ -250,7 +218,7 @@ export function LandingPage({ onOpenAuth, onOpenBookEvent }: LandingPageProps) {
 
             <p className="text-[#FFFCF4]/88 text-base sm:text-lg leading-relaxed max-w-2xl mb-8">
               From heritage courtyard weddings and amphitheater college fests to coastal farewells and summits — explore
-              signature celebration stories, compare transparent packages, and reserve your entire event in minutes.
+              curated celebration styles, compare transparent packages, and reserve your entire event in minutes.
             </p>
 
             <div className="flex flex-wrap items-center gap-5">
@@ -292,67 +260,6 @@ export function LandingPage({ onOpenAuth, onOpenBookEvent }: LandingPageProps) {
               );
             })}
           </div>
-        </div>
-      </section>
-
-      {/* Signature Stories */}
-      <section id="stories" className="max-w-7xl mx-auto px-6 py-20 lg:py-24">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
-          <div>
-            <p className="text-sm font-medium text-[#941C50] mb-2">Signature stories</p>
-            <h2 className="font-display text-3xl md:text-4xl font-semibold text-[#1A1614] tracking-tight">
-              Preview the mood before you book the date
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => onOpenBookEvent()}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#941C50] border-b border-[#941C50]/40 pb-0.5 hover:border-[#941C50] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Start Custom Booking
-            <ArrowUpRight className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {FEATURE_STORIES.map((story) => (
-            <button
-              key={story.id}
-              type="button"
-              onClick={() => setPreviewStory(story)}
-              className="group text-left bg-[#FFFFFF] rounded-2xl overflow-hidden border border-[#1A1614]/10 hover:border-[#C59E5B] transition-colors cursor-pointer flex flex-col"
-            >
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#1A1614]">
-                <MediaImage
-                  src={story.image}
-                  alt={story.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                  fallbackLabel={story.title}
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#14100F]/68 via-transparent to-transparent" />
-                <span className="absolute inset-0 flex items-center justify-center">
-                  <span className="w-12 h-12 rounded-full bg-[#FFFCF4]/92 text-[#941C50] flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
-                    <Play className="w-4 h-4 fill-current ml-0.5" />
-                  </span>
-                </span>
-                <span className="absolute bottom-3 left-4 text-xs font-medium text-[#FFFCF4]/95">
-                  {story.location} · {story.duration}
-                </span>
-              </div>
-              <div className="p-6 flex-1 flex flex-col justify-between">
-                <div>
-                  <h3 className="font-display text-xl font-semibold text-[#1A1614] mb-2">
-                    {story.title}
-                  </h3>
-                  <p className="text-sm text-[#5E544F] leading-relaxed">{story.summary}</p>
-                </div>
-                <p className="mt-5 text-xs font-semibold text-[#941C50] inline-flex items-center gap-1">
-                  Open Showcase Preview
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </p>
-              </div>
-            </button>
-          ))}
         </div>
       </section>
 
@@ -423,263 +330,405 @@ export function LandingPage({ onOpenAuth, onOpenBookEvent }: LandingPageProps) {
       </section>
 
       {/* Capabilities Band */}
-      <section id="capabilities" className="bg-[#1A1614] text-[#FFFCF4] py-20 lg:py-24">
+      <section id="capabilities" className="bg-[#FDF7E4] text-[#1A1614] border-t border-[#1A1614]/10 py-20 lg:py-24">
         <div className="max-w-7xl mx-auto px-6">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
+          <div className="mb-14">
             <div className="max-w-2xl">
-              <p className="text-sm font-medium text-[#E6C792] mb-2">Inside the studio</p>
-              <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-tight leading-tight">
+              <p className="text-sm font-medium text-[#941C50] mb-2">Inside the studio</p>
+              <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-tight leading-tight text-[#1A1614]">
                 Timeless hospitality backed by an intelligent workspace
               </h2>
             </div>
-            <button
-              type="button"
-              onClick={() => onOpenAuth('register')}
-              className="px-5 py-2.5 rounded-lg border border-[#C59E5B]/55 text-sm font-medium text-[#FFFCF4] hover:bg-[#C59E5B]/14 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Open Organizer Workspace
-            </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-14 gap-y-12">
             {CAPABILITIES.map((cap) => (
-              <div key={cap.num} className="border-t border-[#FFFCF4]/15 pt-6">
-                <span className="font-mono text-sm text-[#C59E5B] tabular-nums">{cap.num}</span>
-                <h3 className="font-display text-2xl font-semibold mt-2 mb-3 text-[#FFFFFF]">
+              <div key={cap.num} className="border-t border-[#C59E5B]/50 pt-6">
+                <span className="font-mono text-sm font-medium text-[#9E7434] tabular-nums">{cap.num}</span>
+                <h3 className="font-display text-2xl font-semibold mt-2 mb-3 text-[#1A1614]">
                   {cap.title}
                 </h3>
-                <p className="text-[#FFFCF4]/76 text-[15px] leading-relaxed">{cap.desc}</p>
+                <p className="text-[#5E544F] text-[15px] leading-relaxed">{cap.desc}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Interactive Live Budget Preview */}
-      <section id="budget-preview" className="max-w-7xl mx-auto px-6 py-20 lg:py-24">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-          <div className="lg:col-span-5">
-            <p className="text-sm font-medium text-[#941C50] mb-2">Quick estimate</p>
-            <h2 className="font-display text-3xl md:text-4xl font-semibold text-[#1A1614] tracking-tight mb-4">
-              Estimate your celebration before choosing a package
+      {/* About Section with Soft Blush Arch */}
+      <section id="about" className="relative bg-[#FFFFFF] scroll-mt-[72px]">
+        {/* Gentle Curved Arch Transition */}
+        <div className="bg-[#FDF7E4] leading-none overflow-hidden">
+          <svg
+            viewBox="0 0 1440 120"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            className="block w-full h-[56px] sm:h-[84px] md:h-[104px]"
+          >
+            <path
+              d="M0,120 L0,104 C280,104 490,10 720,10 C950,10 1160,104 1440,104 L1440,120 Z"
+              fill="#F7E8EE"
+            />
+          </svg>
+        </div>
+
+        {/* Soft Blush Content Band */}
+        <div className="bg-[#F7E8EE] pt-2 pb-16 lg:pb-20 px-6">
+          <div className="max-w-5xl mx-auto">
+            <h2 className="font-display text-[clamp(2rem,4vw,3.1rem)] font-semibold tracking-tight text-[#1A1614] text-center mb-10">
+              About ENE-Repeat
             </h2>
-            <p className="text-sm text-[#5E544F] leading-relaxed mb-8">
-              Slide budget and headcount to preview category allocations and per-guest costs. Continue directly to Book
-              Event with your numbers carried over.
-            </p>
 
-            <div className="space-y-6 bg-[#FFFFFF] p-6 rounded-2xl border border-[#1A1614]/10">
-              <div>
-                <div className="flex items-center justify-between text-sm mb-2">
-                  <label htmlFor="preview-budget" className="font-medium text-[#1A1614]">
-                    Total Event Budget
-                  </label>
-                  <span className="font-mono tabular-nums font-semibold text-[#941C50]">
-                    {formatINR(sampleBudget)}
-                  </span>
-                </div>
-                <input
-                  id="preview-budget"
-                  type="range"
-                  min={50000}
-                  max={2500000}
-                  step={25000}
-                  value={sampleBudget}
-                  onChange={(e) => setSampleBudget(Number(e.target.value))}
-                  className="ene-slider"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between text-sm mb-2">
-                  <label htmlFor="preview-guests" className="font-medium text-[#1A1614]">
-                    Expected Guests
-                  </label>
-                  <span className="font-mono tabular-nums font-semibold text-[#1A1614]">
-                    {sampleGuests} guests
-                  </span>
-                </div>
-                <input
-                  id="preview-guests"
-                  type="range"
-                  min={30}
-                  max={1000}
-                  step={10}
-                  value={sampleGuests}
-                  onChange={(e) => setSampleGuests(Number(e.target.value))}
-                  className="ene-slider"
-                />
-              </div>
-
-              <div className="pt-4 border-t border-[#1A1614]/10 flex items-center justify-between">
-                <span className="text-sm text-[#5E544F]">Estimated per guest</span>
-                <span className="font-mono tabular-nums text-lg font-semibold text-[#941C50]">
-                  {formatINR(Math.round(sampleBudget / sampleGuests))}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="lg:col-span-7 bg-[#FFFFFF] p-7 rounded-2xl border border-[#1A1614]/10">
-            <div className="flex items-baseline justify-between mb-6 pb-4 border-b border-[#1A1614]/10">
-              <h3 className="font-display text-xl font-semibold text-[#1A1614]">
-                Suggested Category Breakdown
+            <div className="max-w-4xl mx-auto text-[#1A1614]">
+              <h3 className="font-sans text-xl md:text-2xl font-semibold text-[#1A1614] mb-4">
+                End-to-End AI Event Planning
               </h3>
-              <span className="font-mono text-xs text-[#5E544F] tabular-nums">100% allocated</span>
-            </div>
+              <p className="text-sm sm:text-[15px] text-[#352E2B] leading-relaxed mb-4">
+                ENE-Repeat (Event N Experiences) is here to help you design, coordinate, and run your celebration
+                without scattered spreadsheets or last-minute guesswork. From weddings and milestone birthdays to
+                workshops, college festivals, farewells, and corporate summits, we turn your idea into a structured,
+                ready-to-share event plan.
+              </p>
+              <p className="text-sm sm:text-[15px] text-[#352E2B] leading-relaxed">
+                We understand that organizing an event involves dozens of moving parts. Our{' '}
+                <a
+                  href="#capabilities"
+                  className="text-[#941C50] font-medium hover:text-[#AD2460] underline decoration-[#941C50]/40 underline-offset-4 transition-colors"
+                >
+                  end-to-end planning workspace
+                </a>{' '}
+                brings together creative themes, budget breakdowns, detailed schedules, curated food menus, vendor and
+                resource checklists, multilingual invitations, and live task tracking—so you can focus on hosting the
+                people who matter most.
+              </p>
 
-            <div className="space-y-4">
-              {SAMPLE_SPLITS.map((row) => {
-                const amount = Math.round((sampleBudget * row.pct) / 100);
-                return (
-                  <div key={row.label}>
-                    <div className="flex items-center justify-between text-sm mb-1.5">
-                      <span className="font-medium text-[#1A1614]">{row.label}</span>
-                      <span className="font-mono tabular-nums text-[#5E544F]">
-                        {row.pct}% · {formatINR(amount)}
-                      </span>
+              <AnimatePresence initial={false}>
+                {aboutExpanded && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                    className="overflow-hidden"
+                  >
+                    <div className="pt-5 space-y-4 text-sm sm:text-[15px] text-[#352E2B] leading-relaxed border-t border-[#941C50]/15 mt-5">
+                      <p>
+                        Inside <span className="font-semibold text-[#1A1614]">DreamSpace AI</span>, you can enter your
+                        decor budget, guest count, and venue photographs to explore three distinct decoration concepts,
+                        compare category-wise INR allocations, preview area visuals and walkthroughs, and refine
+                        individual zones while staying aligned with your budget.
+                      </p>
+                      <p>
+                        ENE-Repeat also generates digital posters for WhatsApp and Instagram, welcome speeches and
+                        announcements, event-specific games and entertainment ideas, login-free RSVP links with QR
+                        check-in passes, and downloadable management reports in English, Telugu, Hindi, Tamil, and
+                        Kannada.
+                      </p>
                     </div>
-                    <div className="h-2.5 w-full rounded-full bg-[#FDF7E4] overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-300"
-                        style={{ width: `${row.pct * 2.6}%`, maxWidth: '100%', backgroundColor: row.color }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
-            <div className="mt-8 pt-6 border-t border-[#1A1614]/10 flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-2 text-xs text-[#5E544F]">
-                <Check className="w-4 h-4 text-[#941C50]" />
-                <span>Recommended catering buffer: {Math.ceil(sampleGuests * 1.12)} plates</span>
-              </div>
               <button
                 type="button"
-                onClick={() => onOpenBookEvent({ budget: sampleBudget, guests: sampleGuests })}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-lg bg-[#941C50] text-[#FFFCF4] text-xs font-semibold hover:bg-[#AD2460] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                onClick={() => setAboutExpanded((prev) => !prev)}
+                aria-expanded={aboutExpanded}
+                className="mt-7 text-sm font-medium text-[#941C50] hover:text-[#AD2460] border-b border-[#941C50] pb-0.5 transition-colors cursor-pointer"
               >
-                Continue to Plan Event
-                <ArrowRight className="w-3.5 h-3.5" />
+                {aboutExpanded ? 'Read less' : 'Read more'}
               </button>
             </div>
           </div>
         </div>
-      </section>
 
-      {/* Final Call to Action */}
-      <section className="max-w-7xl mx-auto px-6 pb-20">
-        <div className="rounded-2xl bg-[#941C50] text-[#FFFCF4] px-8 py-14 md:px-14 flex flex-col md:flex-row items-start md:items-center justify-between gap-8 border border-[#FFFCF4]/15 selection:bg-[#FFFCF4]/25 selection:text-[#FFFCF4]">
-          <div className="max-w-xl">
-            <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-tight mb-3 bg-transparent text-[#FFFCF4]">
-              Ready to plan your next celebration?
-            </h2>
-            <p className="text-[#FFFCF4]/82 text-sm leading-relaxed">
-              Configure your event date, timings, guest count, package tier, and custom add-ons in four guided steps —
-              then launch straight into your live planning workspace.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-4 shrink-0">
-            <button
-              type="button"
-              onClick={() => onOpenBookEvent()}
-              className="px-6 py-3 rounded-lg bg-[#FFFCF4] text-[#941C50] text-sm font-semibold hover:bg-[#FDF7E4] transition-colors whitespace-nowrap cursor-pointer"
-            >
-              Plan an Event
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenAuth('login')}
-              className="px-5 py-3 rounded-lg border border-[#FFFCF4]/35 text-[#FFFCF4] text-sm font-medium hover:bg-[#FFFCF4]/10 transition-colors whitespace-nowrap cursor-pointer"
-            >
-              Sign In
-            </button>
-          </div>
+        {/* Centered Brand Emblem Strip above Footer */}
+        <div className="bg-[#FFFFFF] py-12 px-6 flex flex-col items-center justify-center text-center">
+          <svg
+            viewBox="0 0 64 64"
+            aria-hidden="true"
+            className="w-11 h-11 text-[#941C50] mb-3"
+            fill="currentColor"
+          >
+            {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
+              <ellipse
+                key={angle}
+                cx="32"
+                cy="14"
+                rx="4.6"
+                ry="10"
+                transform={`rotate(${angle} 32 32)`}
+              />
+            ))}
+            <circle cx="32" cy="32" r="4.2" fill="#C59E5B" />
+          </svg>
+          <p className="font-display text-xl sm:text-2xl font-semibold text-[#941C50] tracking-tight">
+            ENE-Repeat
+          </p>
+          <p className="text-xs font-medium tracking-[0.06em] text-[#9E7434] mt-1">
+            Event N Experiences
+          </p>
         </div>
       </section>
 
-      {/* Quiet Luxury Footer */}
-      <footer className="border-t border-[#1A1614]/10 bg-[#FFFFFF] py-10">
-        <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-[#5E544F]">
-          <div className="flex items-center gap-3">
-            <span className="font-display font-bold text-[#1A1614]">ENE-Repeat</span>
-            <span aria-hidden="true">·</span>
-            <span>Event N Experiences</span>
+      {/* Editorial 4-Column Footer */}
+      <footer className="border-t border-[#C59E5B]/40 bg-gradient-to-b from-[#FDF7E4] via-[#FDF4E7] to-[#F7E8EE] text-[#1A1614]">
+        <div className="max-w-7xl mx-auto px-6 pt-16 pb-12">
+          {/* Top Intro Row */}
+          <div className="max-w-3xl pb-12 border-b border-[#C59E5B]/35">
+            <h2 className="font-display text-2xl md:text-3xl font-semibold tracking-tight text-[#1A1614]">
+              Plan Your Next Celebration With Us
+            </h2>
+            <p className="mt-3 text-sm text-[#5E544F] leading-relaxed">
+              ENE-Repeat (Event N Experiences) is your end-to-end event planning studio. From selecting themes, budgets,
+              and DreamSpace AI decor concepts to creating multilingual invitations, schedules, menus, guest RSVPs, and
+              complete management reports — we bring every detail of your celebration into one calm workspace.
+            </p>
           </div>
-          <div className="flex items-center gap-6">
-            <a href="#stories" className="hover:text-[#941C50] transition-colors">Stories</a>
-            <a href="#how-it-works" className="hover:text-[#941C50] transition-colors">How It Works</a>
-            <a href="#celebrations" className="hover:text-[#941C50] transition-colors">Celebrations</a>
-            <button
-              type="button"
-              onClick={() => onOpenBookEvent()}
-              className="hover:text-[#941C50] transition-colors cursor-pointer"
-            >
-              Plan Event
-            </button>
+
+          {/* 4-Column Directory */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-10 py-12">
+            {/* Column 1: Platform */}
+            <div>
+              <h3 className="text-sm font-semibold text-[#941C50] mb-5">Platform</h3>
+              <ul className="space-y-3 text-sm text-[#1A1614]">
+                <li>
+                  <a href="#home" className="hover:text-[#941C50] transition-colors">Home</a>
+                </li>
+                <li>
+                  <a href="#how-it-works" className="hover:text-[#941C50] transition-colors">How It Works</a>
+                </li>
+                <li>
+                  <a href="#celebrations" className="hover:text-[#941C50] transition-colors">Celebrations</a>
+                </li>
+                <li>
+                  <a href="#about" className="hover:text-[#941C50] transition-colors">About</a>
+                </li>
+                <li>
+                  <a href="#capabilities" className="hover:text-[#941C50] transition-colors">AI Planning Studios</a>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onOpenBookEvent()}
+                    className="hover:text-[#941C50] transition-colors cursor-pointer text-left"
+                  >
+                    Plan an Event
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onOpenAuth('login')}
+                    className="hover:text-[#941C50] transition-colors cursor-pointer text-left"
+                  >
+                    Organizer Sign In
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onOpenAuth('register')}
+                    className="hover:text-[#941C50] transition-colors cursor-pointer text-left"
+                  >
+                    Create Free Account
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            {/* Column 2: Explore */}
+            <div>
+              <h3 className="text-sm font-semibold text-[#941C50] mb-5">Explore</h3>
+              <ul className="space-y-3 text-sm text-[#1A1614]">
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onOpenBookEvent({ category: 'Wedding' })}
+                    className="hover:text-[#941C50] transition-colors cursor-pointer text-left"
+                  >
+                    Weddings &amp; Receptions
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onOpenBookEvent({ category: 'Workshop' })}
+                    className="hover:text-[#941C50] transition-colors cursor-pointer text-left"
+                  >
+                    Workshops &amp; Masterclasses
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onOpenBookEvent({ category: 'College Fest' })}
+                    className="hover:text-[#941C50] transition-colors cursor-pointer text-left"
+                  >
+                    College Festivals
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onOpenBookEvent({ category: 'Farewell Party' })}
+                    className="hover:text-[#941C50] transition-colors cursor-pointer text-left"
+                  >
+                    Farewell Evenings
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onOpenBookEvent({ category: 'Corporate Event' })}
+                    className="hover:text-[#941C50] transition-colors cursor-pointer text-left"
+                  >
+                    Summits &amp; Conferences
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onOpenBookEvent({ category: 'Birthday' })}
+                    className="hover:text-[#941C50] transition-colors cursor-pointer text-left"
+                  >
+                    Milestone Birthdays
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onOpenAuth('register')}
+                    className="hover:text-[#941C50] transition-colors cursor-pointer text-left"
+                  >
+                    DreamSpace AI Decor Studio
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onOpenAuth('register')}
+                    className="hover:text-[#941C50] transition-colors cursor-pointer text-left"
+                  >
+                    Invitation &amp; Poster Studio
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            {/* Column 3: Platform Details / Contact */}
+            <div className="space-y-5">
+              <h3 className="text-sm font-semibold text-[#941C50]">Planning Info</h3>
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-[#9E7434]">Workspace Support</p>
+                <p className="flex items-center gap-2 text-sm text-[#1A1614]">
+                  <Mail className="w-4 h-4 text-[#941C50] shrink-0" />
+                  <span>In-app Organizer Workspace</span>
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-[#9E7434]">Languages Supported</p>
+                <p className="flex items-start gap-2 text-sm text-[#1A1614] leading-snug">
+                  <Languages className="w-4 h-4 text-[#941C50] shrink-0 mt-0.5" />
+                  <span>English, Telugu, Hindi, Tamil &amp; Kannada</span>
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-[#9E7434]">Planning Coverage</p>
+                <p className="flex items-start gap-2 text-sm text-[#1A1614] leading-snug">
+                  <MapPin className="w-4 h-4 text-[#941C50] shrink-0 mt-0.5" />
+                  <span>Tailored for Indian weddings, campuses, corporate teams &amp; private celebrations</span>
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-[#9E7434]">Availability</p>
+                <p className="flex items-center gap-2 text-sm text-[#1A1614]">
+                  <Globe className="w-4 h-4 text-[#941C50] shrink-0" />
+                  <span>24/7 Self-Service AI Planning</span>
+                </p>
+              </div>
+            </div>
+
+            {/* Column 4: Follow Us On */}
+            <div>
+              <h3 className="text-sm font-semibold text-[#941C50] mb-5">Follow Us On</h3>
+              <ul className="space-y-3.5 text-sm text-[#1A1614]">
+                {[
+                  {
+                    label: 'Instagram',
+                    svg: (
+                      <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.9">
+                        <rect x="3" y="3" width="18" height="18" rx="5" />
+                        <circle cx="12" cy="12" r="4" />
+                        <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    label: 'Facebook',
+                    svg: (
+                      <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">
+                        <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.4H8.1v3h2.5V21h2.9Z" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    label: 'YouTube',
+                    svg: (
+                      <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">
+                        <path d="M21.6 7.2a2.7 2.7 0 0 0-1.9-1.9C18 4.9 12 4.9 12 4.9s-6 0-7.7.4a2.7 2.7 0 0 0-1.9 1.9A28 28 0 0 0 2 12a28 28 0 0 0 .4 4.8 2.7 2.7 0 0 0 1.9 1.9c1.7.4 7.7.4 7.7.4s6 0 7.7-.4a2.7 2.7 0 0 0 1.9-1.9A28 28 0 0 0 22 12a28 28 0 0 0-.4-4.8ZM10 15.2V8.8l5.2 3.2-5.2 3.2Z" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    label: 'LinkedIn',
+                    svg: (
+                      <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">
+                        <path d="M6.5 8.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6ZM5 19.5h3v-9.5H5v9.5Zm5-9.5h2.9v1.3h.1c.4-.8 1.4-1.6 2.9-1.6 3.1 0 3.6 2 3.6 4.7v5.1h-3v-4.5c0-1.1 0-2.5-1.5-2.5s-1.7 1.2-1.7 2.4v4.6h-3v-9.5Z" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    label: 'X',
+                    svg: (
+                      <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="currentColor">
+                        <path d="M18.2 3h2.9l-6.3 7.2L22 21h-5.8l-4.5-6-5.2 6H3.6l6.7-7.7L3.3 3h5.9l4.1 5.4L18.2 3Zm-1 16.3h1.6L8.2 4.6H6.5l10.7 14.7Z" />
+                      </svg>
+                    ),
+                  },
+                ].map((item) => (
+                  <li key={item.label}>
+                    <a
+                      href="#home"
+                      aria-label={item.label}
+                      className="inline-flex items-center gap-3 text-[#1A1614] hover:text-[#941C50] transition-colors group"
+                    >
+                      <span className="w-8 h-8 rounded-full border border-[#C59E5B]/55 bg-[#FFFFFF] flex items-center justify-center text-[#1A1614] group-hover:border-[#941C50] group-hover:bg-[#941C50] group-hover:text-[#FFFCF4] transition-colors shrink-0">
+                        {item.svg}
+                      </span>
+                      <span>{item.label}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {/* Disclaimer & Bottom Brand Line */}
+          <div className="pt-8 border-t border-[#C59E5B]/35 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-xs text-[#5E544F]">
+            <p className="max-w-3xl leading-relaxed">
+              Disclaimer: Budget breakdowns, material quantities, menus, and vendor suggestions generated by ENE-Repeat
+              and DreamSpace AI are planning estimates to assist coordination — please confirm final pricing and
+              availability directly with your local vendors.
+            </p>
+            <div className="flex items-center gap-2 shrink-0 text-[#1A1614]">
+              <span className="font-display font-bold">ENE-Repeat</span>
+              <span aria-hidden="true" className="text-[#C59E5B]">·</span>
+              <span className="text-[#5E544F]">Event N Experiences</span>
+            </div>
           </div>
         </div>
       </footer>
 
-      {/* Story Reel Preview Modal */}
-      {previewStory && (
-        <div
-          className="fixed inset-0 z-50 bg-[#14100F]/84 backdrop-blur-md flex items-center justify-center p-4 sm:p-6"
-          role="dialog"
-          aria-modal="true"
-          aria-label={previewStory.title}
-          onClick={() => setPreviewStory(null)}
-        >
-          <div
-            className="w-full max-w-4xl bg-[#1A1614] rounded-2xl overflow-hidden border border-[#C59E5B]/30 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="relative aspect-[16/9]">
-              <CinematicReel
-                scenes={[
-                  CINEMATIC_REEL_SCENES[previewStory.sceneIndex],
-                  CINEMATIC_REEL_SCENES[(previewStory.sceneIndex + 1) % CINEMATIC_REEL_SCENES.length],
-                  CINEMATIC_REEL_SCENES[(previewStory.sceneIndex + 2) % CINEMATIC_REEL_SCENES.length],
-                ]}
-                intervalMs={4200}
-                showControls={false}
-                className="w-full h-full"
-              />
-              <button
-                type="button"
-                onClick={() => setPreviewStory(null)}
-                aria-label="Close preview"
-                className="absolute top-4 right-4 z-30 w-9 h-9 rounded-full bg-[#14100F]/75 text-[#FFFCF4] hover:bg-[#14100F] flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6 text-[#FFFCF4]">
-              <div className="max-w-xl">
-                <p className="text-xs font-medium text-[#E6C792] mb-1">
-                  {previewStory.location} · Showcase Reel
-                </p>
-                <h3 className="font-display text-2xl font-semibold text-[#FFFFFF] mb-2">
-                  {previewStory.title}
-                </h3>
-                <p className="text-sm text-[#FFFCF4]/75 leading-relaxed">{previewStory.summary}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const category = previewStory.category;
-                  setPreviewStory(null);
-                  onOpenBookEvent({ category });
-                }}
-                className="px-6 py-3 rounded-lg bg-[#C59E5B] text-[#14100F] text-sm font-semibold hover:bg-[#D6B06E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                Book Similar Style
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -28,6 +28,14 @@ const CATEGORY_SPLITS: Record<
     { category: 'Photography', pct: 8, tip: 'Pair a documentary photographer with instant print guestbooks.' },
     { category: 'Miscellaneous', pct: 5, tip: 'Cover thoughtful favors, printed menus, and transport.' },
   ],
+  Workshop: [
+    { category: 'Venue', pct: 26, tip: 'Pick bright rooms with modular tables, power strips, and whiteboard access.' },
+    { category: 'Food & Catering', pct: 24, tip: 'Keep sessions sharp with coffee/tea breaks and easy working lunches.' },
+    { category: 'Decoration', pct: 8, tip: 'Focus on clean directional signage, facilitator backdrops, and table tents.' },
+    { category: 'Entertainment', pct: 12, tip: 'Budget for hands-on kits, projector rigs, and wireless lapel mics.' },
+    { category: 'Photography', pct: 8, tip: 'Capture group demos and short testimonial clips for future editions.' },
+    { category: 'Miscellaneous', pct: 22, tip: 'Reserve for workbooks, certificates, name badges, and printed handouts.' },
+  ],
   'Corporate Event': [
     { category: 'Venue', pct: 28, tip: 'Confirm high-speed Wi-Fi, breakout rooms, and accessible loading docks.' },
     { category: 'Food & Catering', pct: 28, tip: 'Keep lunch light and energize breaks with artisanal coffee service.' },

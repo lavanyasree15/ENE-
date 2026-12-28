@@ -47,11 +47,13 @@ import type {
   UserDoc,
 } from './server/types.ts';
 import { broadcastToEvent, initWebSocketServer } from './server/ws.ts';
+import { dreamspaceRouter } from './server/dreamspace/router.ts';
 
 const VALID_CATEGORIES: EventCategory[] = [
   'Wedding',
   'College Fest',
   'Birthday',
+  'Workshop',
   'Corporate Event',
   'Farewell Party',
   'Conference',
@@ -63,7 +65,7 @@ const VALID_STATUSES: EventStatus[] = ['Planning', 'Upcoming', 'Completed', 'Fla
 const VALID_TASK_STATUSES: TaskStatus[] = ['Pending', 'In Progress', 'Completed'];
 const VALID_TASK_PRIORITIES: TaskPriority[] = ['Low', 'Medium', 'High', 'Critical'];
 const VALID_RSVP: RSVPStatus[] = ['Pending', 'Accept', 'Decline', 'Maybe'];
-const VALID_LANGUAGES = ['English', 'Telugu', 'Hindi'] as const;
+const VALID_LANGUAGES = ['English', 'Telugu', 'Hindi', 'Tamil', 'Kannada'] as const;
 
 function asString(val: unknown, fallback = ''): string {
   return typeof val === 'string' ? val.trim() : fallback;
@@ -91,7 +93,13 @@ async function startServer() {
   const PORT = Number(process.env.PORT) || 3000;
 
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '2mb' }));
+  app.use((req, res, next) => {
+    if (req.path.startsWith('/api/dreamspace/events/') && req.path.endsWith('/venue-images')) {
+      express.json({ limit: '25mb' })(req, res, next);
+      return;
+    }
+    express.json({ limit: '2mb' })(req, res, next);
+  });
 
   // Minimal health check (no internal info exposed)
   app.get('/api/health', (_req, res) => {
@@ -1034,6 +1042,149 @@ async function startServer() {
     }
   });
 
+  app.post('/api/events/:id/generate-blueprint', requireAuth, async (req, res) => {
+    const event = findOwnedEvent(req.params.id, req.user!.sub, req.user!.role);
+    if (!event) {
+      res.status(404).json({ error: 'Event not found.' });
+      return;
+    }
+    if (!process.env.GEMINI_API_KEY?.trim()) {
+      res.status(503).json({
+        error: 'Live AI generation requires GEMINI_API_KEY in Settings > Secrets.',
+      });
+      return;
+    }
+    const dietaryPreference = asString(req.body?.dietaryPreference, 'Mixed (Vegetarian & Non-Vegetarian)').slice(0, 120);
+    const tone = asString(req.body?.tone, 'Warm & Celebratory').slice(0, 60);
+
+    const results = await Promise.allSettled([
+      generateEventDNA({
+        name: event.name,
+        category: event.category,
+        budget: event.budget,
+        expectedGuests: event.expectedGuests,
+        audienceType: event.audienceType,
+        themePreferences: event.themePreferences,
+        purpose: event.purpose,
+        preferredLanguage: event.preferredLanguage,
+      }),
+      generateScheduleAndTasks({
+        eventName: event.name,
+        category: event.category,
+        date: event.date,
+        startTime: event.startTime || '18:00',
+        endTime: event.endTime || '22:00',
+        venue: event.venue,
+        expectedGuests: event.expectedGuests,
+        purpose: event.purpose,
+      }),
+      generatePosterConcept({
+        eventName: event.name,
+        category: event.category,
+        date: event.date,
+        venue: `${event.venue}, ${event.location}`,
+        visualTheme: event.themePreferences || 'Champagne Gold & Ivory',
+        format: 'WhatsApp Invite',
+        preferredLanguage: event.preferredLanguage,
+      }),
+      generateFoodMenu({
+        eventName: event.name,
+        category: event.category,
+        expectedGuests: event.expectedGuests,
+        budget: event.budget,
+        location: event.location,
+        dietaryPreference,
+        audienceType: event.audienceType,
+      }),
+      generateResourceVendorPlan({
+        eventName: event.name,
+        category: event.category,
+        expectedGuests: event.expectedGuests,
+        budget: event.budget,
+        venue: event.venue,
+        location: event.location,
+      }),
+      generateGamesEntertainmentPlan({
+        eventName: event.name,
+        category: event.category,
+        expectedGuests: event.expectedGuests,
+        budget: event.budget,
+        audienceType: event.audienceType,
+        purpose: event.purpose,
+      }),
+      generateSpeechesAnnouncements({
+        eventName: event.name,
+        category: event.category,
+        date: event.date,
+        venue: event.venue,
+        audienceType: event.audienceType,
+        purpose: event.purpose,
+        language: event.preferredLanguage,
+        tone,
+      }),
+    ]);
+
+    const [dnaRes, schedRes, posterRes, menuRes, vendorRes, gamesRes, speechRes] = results;
+    const db = getDb();
+    const createdTasks: TaskDoc[] = [];
+
+    if (dnaRes.status === 'fulfilled') event.dna = dnaRes.value;
+    if (schedRes.status === 'fulfilled') {
+      event.schedulePlan = schedRes.value.schedulePlan;
+      const existingCount = db.tasks.filter((t) => t.eventId === event.id).length;
+      if (existingCount === 0 && schedRes.value.suggestedTasks.length > 0) {
+        const now = new Date().toISOString();
+        for (const item of schedRes.value.suggestedTasks) {
+          const task: TaskDoc = {
+            id: makeId('tsk'),
+            eventId: event.id,
+            ownerId: event.ownerId,
+            title: item.title,
+            phase: item.phase,
+            assignee: item.assignee,
+            dueDate: event.date,
+            priority: item.priority,
+            status: 'Pending',
+            notes: item.notes,
+            createdAt: now,
+            updatedAt: now,
+          };
+          db.tasks.unshift(task);
+          createdTasks.push(task);
+        }
+      }
+    }
+    if (posterRes.status === 'fulfilled') event.posterConcept = posterRes.value;
+    if (menuRes.status === 'fulfilled') event.foodMenu = menuRes.value;
+    if (vendorRes.status === 'fulfilled') event.resourcePlan = vendorRes.value;
+    if (gamesRes.status === 'fulfilled') event.entertainmentPlan = gamesRes.value;
+    if (speechRes.status === 'fulfilled') event.speechesPlan = speechRes.value;
+
+    const fulfilledCount = results.filter((r) => r.status === 'fulfilled').length;
+    if (fulfilledCount === 0) {
+      const firstRejected = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+      const err = firstRejected?.reason;
+      const status = err instanceof AiServiceError ? err.status : 502;
+      res.status(status).json({ error: err instanceof Error ? err.message : 'Unable to generate AI blueprint.' });
+      return;
+    }
+
+    event.updatedAt = new Date().toISOString();
+    saveDb(db);
+    recordActivity(event.ownerId, req.user!.name, 'Generated Full AI Blueprint', `${fulfilledCount}/7 modules generated for ${event.name}`, event.id);
+    broadcastToEvent(event.id, event.ownerId, 'event:updated', { event });
+
+    const budget = db.budgets.find((b) => b.eventId === event.id)
+      ?? calculateBudgetPlan({
+        eventId: event.id,
+        category: event.category,
+        totalBudget: event.budget,
+        expectedGuests: event.expectedGuests,
+      });
+    const tasks = db.tasks.filter((t) => t.eventId === event.id);
+    res.json({ event, budget, tasks, generatedModules: fulfilledCount });
+  });
+
   // ============================================
   // TASKS & REAL-TIME UPDATES
   // ============================================
@@ -1511,6 +1662,9 @@ async function startServer() {
     saveDb(db);
     res.json({ event });
   });
+
+  // DreamSpace AI — Budget-Based Interactive Event Decor Studio
+  app.use('/api/dreamspace', dreamspaceRouter);
 
   // Unknown API route handler
   app.use('/api/*', (_req, res) => {
