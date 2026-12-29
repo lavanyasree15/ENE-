@@ -1,22 +1,48 @@
 import { useEffect, useState } from 'react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { Download, Loader2 } from 'lucide-react';
+import { CalendarPlus, Download, FileText, Loader2, Sparkles } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import { formatINR, formatShortDate } from '../../lib/format';
 import type { EventDoc, ReportPayload } from '../../lib/types';
 
 interface ReportsSectionProps {
   event: EventDoc | null;
+  events?: EventDoc[];
+  onSelectEvent?: (eventId: string) => void;
+  onOpenEvents?: () => void;
+  onLoadStarter?: () => void;
+  loadingStarter?: boolean;
 }
 
-export function ReportsSection({ event }: ReportsSectionProps) {
+const REPORT_BLUEPRINT_SECTIONS = [
+  { title: 'Theme & Venue Layout', desc: 'Color palette, dress code, ambience direction, decor elements, and zone layout.' },
+  { title: 'Budget Breakdown', desc: 'Itemized planned vs. actual spend across every category with percentage shares.' },
+  { title: 'Activity Timeline', desc: 'Minute-by-minute run-of-show slots with durations, zones, and team leads.' },
+  { title: 'Food Menu', desc: 'Welcome drinks, starters, mains, live counters, desserts, and per-plate estimate.' },
+  { title: 'Vendors & Equipment', desc: 'Vendor roles, booking deadlines, cost estimates, and equipment checklists.' },
+  { title: 'Games & Entertainment', desc: 'Icebreakers, main activities, stage performances, and timing cues.' },
+  { title: 'Guests & Check-In', desc: 'RSVP statuses, plus-ones, meal count totals, and live arrival check-ins.' },
+  { title: 'Invites, Script & Sentiment', desc: 'WhatsApp/email copy, host speeches, and post-event guest rating summaries.' },
+];
+
+export function ReportsSection({
+  event,
+  events = [],
+  onSelectEvent,
+  onOpenEvents,
+  onLoadStarter,
+  loadingStarter = false,
+}: ReportsSectionProps) {
   const [report, setReport] = useState<ReportPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!event) return;
+    if (!event) {
+      setReport(null);
+      return;
+    }
     setLoading(true);
     setError('');
     apiRequest<ReportPayload>(`/api/events/${event.id}/report`)
@@ -27,13 +53,73 @@ export function ReportsSection({ event }: ReportsSectionProps) {
 
   if (!event) {
     return (
-      <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-10 text-center">
-        <h2 className="font-display text-2xl font-semibold text-[#1A1614] mb-2">
-          Complete Event Management Report
-        </h2>
-        <p className="text-sm text-[#1A1614]/70">
-          Select an event to preview and download its complete multi-section PDF report.
-        </p>
+      <div className="space-y-6">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-medium text-[#941C50] mb-1">
+              Multi-Section PDF Export Blueprint
+            </p>
+            <h1 className="font-display text-3xl font-semibold text-[#1A1614] tracking-tight">
+              Complete Event Management Report
+            </h1>
+            <p className="text-sm text-[#1A1614]/70 mt-1">
+              Every event automatically compiles a shareable PDF report covering the eight sections below. Create or load an event to preview real numbers and export your PDF.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {onLoadStarter && events.length === 0 && (
+              <button
+                type="button"
+                onClick={onLoadStarter}
+                disabled={loadingStarter}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#FFFFFF] border border-[#1A1614]/20 text-[#1A1614] text-xs font-semibold hover:bg-[#FDF7E4] disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                {loadingStarter ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-[#941C50]" />}
+                Load Sample Events
+              </button>
+            )}
+            {onOpenEvents && (
+              <button
+                type="button"
+                onClick={onOpenEvents}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1A1614] text-[#FFFCF4] text-xs font-semibold hover:bg-[#2E2724] transition-colors cursor-pointer"
+              >
+                <CalendarPlus className="w-4 h-4" />
+                Create Event
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Summary Banner */}
+        <div className="bg-[#1A1614] text-[#FFFCF4] rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-xs text-[#E6C792] flex items-center gap-1.5">
+              <FileText className="w-3.5 h-3.5" />
+              Ready for Stakeholder & Vendor Sharing
+            </p>
+            <h2 className="font-display text-2xl font-semibold">8 Organized PDF Sections</h2>
+            <p className="text-xs text-[#FFFCF4]/75">
+              Automatically pulls live budget totals, tasks, guest meal counts, timelines, menus, and sentiment ratings from MongoDB Atlas.
+            </p>
+          </div>
+          <div className="font-mono text-xs text-[#E6C792] bg-[#FFFCF4]/8 border border-[#FFFCF4]/15 rounded-lg px-4 py-3 shrink-0">
+            Format: A4 Multi-Table PDF
+          </div>
+        </div>
+
+        {/* Blueprint Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {REPORT_BLUEPRINT_SECTIONS.map((sec, idx) => (
+            <div key={sec.title} className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-5 flex flex-col gap-2">
+              <span className="font-mono text-[11px] font-semibold text-[#941C50]">
+                0{idx + 1}
+              </span>
+              <h3 className="font-display text-base font-semibold text-[#1A1614]">{sec.title}</h3>
+              <p className="text-xs text-[#1A1614]/70 leading-relaxed">{sec.desc}</p>
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -76,7 +162,6 @@ export function ReportsSection({ event }: ReportsSectionProps) {
 
     let y = 72;
 
-    // Section 1: Theme & Venue Arrangements
     if (report.event.dna) {
       autoTable(doc, {
         startY: y,
@@ -99,7 +184,6 @@ export function ReportsSection({ event }: ReportsSectionProps) {
       y = getLastY() + 8;
     }
 
-    // Section 2: Budget Breakdown
     autoTable(doc, {
       startY: y,
       head: [['Budget Category', 'Share %', 'Planned (INR)', 'Actual (INR)']],
@@ -114,7 +198,6 @@ export function ReportsSection({ event }: ReportsSectionProps) {
     });
     y = getLastY() + 8;
 
-    // Section 3: Detailed Run-of-Show Timeline
     if (report.event.schedulePlan?.slots?.length) {
       autoTable(doc, {
         startY: y,
@@ -126,7 +209,6 @@ export function ReportsSection({ event }: ReportsSectionProps) {
       y = getLastY() + 8;
     }
 
-    // Section 4: Food Menu
     if (report.event.foodMenu) {
       const m = report.event.foodMenu;
       autoTable(doc, {
@@ -146,7 +228,6 @@ export function ReportsSection({ event }: ReportsSectionProps) {
       y = getLastY() + 8;
     }
 
-    // Section 5: Vendors & Equipment
     if (report.event.resourcePlan) {
       autoTable(doc, {
         startY: y,
@@ -175,7 +256,6 @@ export function ReportsSection({ event }: ReportsSectionProps) {
       }
     }
 
-    // Section 6: Games & Entertainment
     if (report.event.entertainmentPlan) {
       const ep = report.event.entertainmentPlan;
       autoTable(doc, {
@@ -192,7 +272,6 @@ export function ReportsSection({ event }: ReportsSectionProps) {
       y = getLastY() + 8;
     }
 
-    // Section 7: Organizer Task Allocation List
     if (report.tasks.length > 0) {
       autoTable(doc, {
         startY: y,
@@ -204,7 +283,6 @@ export function ReportsSection({ event }: ReportsSectionProps) {
       y = getLastY() + 8;
     }
 
-    // Section 8: Guest List & RSVP Summary
     if (report.guests && report.guests.length > 0) {
       autoTable(doc, {
         startY: y,
@@ -223,7 +301,6 @@ export function ReportsSection({ event }: ReportsSectionProps) {
       y = getLastY() + 8;
     }
 
-    // Section 9: Invitation Copy, Speeches & Sentiment Summary
     if (report.event.posterConcept || report.event.speechesPlan || report.sentiment) {
       const rows: string[][] = [];
       if (report.event.posterConcept) {
@@ -276,7 +353,7 @@ export function ReportsSection({ event }: ReportsSectionProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-[#941C50] mb-1">
             {event.name} · {includedCount} sections ready for PDF export
@@ -285,15 +362,31 @@ export function ReportsSection({ event }: ReportsSectionProps) {
             Complete Event Management Report
           </h1>
         </div>
-        <button
-          type="button"
-          onClick={downloadPdf}
-          disabled={!report}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1A1614] text-[#FFFCF4] text-xs font-semibold hover:bg-[#2E2724] disabled:opacity-50 cursor-pointer whitespace-nowrap"
-        >
-          <Download className="w-4 h-4" />
-          Download Complete PDF Report
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {events.length > 0 && onSelectEvent && (
+            <select
+              aria-label="Select event for report"
+              value={event.id}
+              onChange={(e) => onSelectEvent(e.target.value)}
+              className="px-3 py-2.5 rounded-lg bg-[#FFFFFF] border border-[#1A1614]/15 text-xs font-medium text-[#1A1614] focus:outline-none focus:ring-2 focus:ring-[#941C50]/30"
+            >
+              {events.map((ev) => (
+                <option key={ev.id} value={ev.id}>
+                  {ev.name}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            type="button"
+            onClick={downloadPdf}
+            disabled={!report}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1A1614] text-[#FFFCF4] text-xs font-semibold hover:bg-[#2E2724] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+          >
+            <Download className="w-4 h-4" />
+            Download Complete PDF Report
+          </button>
+        </div>
       </div>
 
       {error && <div className="p-3.5 rounded-lg bg-[#FCE8E6] text-sm text-[#A50E0E]">{error}</div>}
@@ -328,7 +421,6 @@ export function ReportsSection({ event }: ReportsSectionProps) {
             </div>
           </div>
 
-          {/* Section Readiness Checklist */}
           <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-5">
             <h2 className="font-display text-base font-semibold text-[#1A1614] mb-3">
               Included Report Sections

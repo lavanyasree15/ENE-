@@ -1,14 +1,14 @@
 import crypto from 'node:crypto';
 import { calculateBudgetPlan } from './calculations.ts';
-import { getDb, makeId, recordActivity, saveDb } from './db.ts';
+import { getCollections, makeId, recordActivity } from './db.ts';
 import type { EventDoc, GuestDoc, ReviewDoc, TaskDoc } from './types.ts';
 
 function inviteToken(): string {
   return crypto.randomBytes(6).toString('hex');
 }
 
-export function seedStarterEventsForUser(userId: string, userName: string): EventDoc[] {
-  const db = getDb();
+export async function seedStarterEventsForUser(userId: string, userName: string): Promise<EventDoc[]> {
+  const cols = await getCollections();
   const now = new Date();
   const plusDays = (d: number) => new Date(now.getTime() + d * 86400000).toISOString().slice(0, 10);
 
@@ -103,10 +103,10 @@ export function seedStarterEventsForUser(userId: string, userName: string): Even
   };
 
   const createdEvents = [farewell, wedding, summit];
-  db.events.push(...createdEvents);
+  await cols.events.insertMany(createdEvents.map((e) => ({ ...e })));
 
   // Budgets
-  db.budgets.push(
+  const budgets = [
     calculateBudgetPlan({
       eventId: farewell.id,
       category: farewell.category,
@@ -134,8 +134,9 @@ export function seedStarterEventsForUser(userId: string, userName: string): Even
         Photography: 54000,
         Miscellaneous: 48000,
       },
-    })
-  );
+    }),
+  ];
+  await cols.budgets.insertMany(budgets.map((b) => ({ ...b })));
 
   // Tasks
   const tasks: TaskDoc[] = [
@@ -210,7 +211,7 @@ export function seedStarterEventsForUser(userId: string, userName: string): Even
       updatedAt: now.toISOString(),
     },
   ];
-  db.tasks.push(...tasks);
+  await cols.tasks.insertMany(tasks.map((t) => ({ ...t })));
 
   // Guests
   const guests: GuestDoc[] = [
@@ -284,7 +285,7 @@ export function seedStarterEventsForUser(userId: string, userName: string): Even
       updatedAt: now.toISOString(),
     },
   ];
-  db.guests.push(...guests);
+  await cols.guests.insertMany(guests.map((g) => ({ ...g })));
 
   // Reviews for completed summit
   const reviews: ReviewDoc[] = [
@@ -316,9 +317,8 @@ export function seedStarterEventsForUser(userId: string, userName: string): Even
       createdAt: now.toISOString(),
     },
   ];
-  db.reviews.push(...reviews);
+  await cols.reviews.insertMany(reviews.map((r) => ({ ...r })));
 
-  saveDb(db);
-  recordActivity(userId, userName, 'Starter Workspace Ready', 'Loaded 3 sample events with budgets, tasks, guests, and feedback.');
+  await recordActivity(userId, userName, 'Starter Workspace Ready', 'Loaded 3 sample events with budgets, tasks, guests, and feedback.');
   return createdEvents;
 }

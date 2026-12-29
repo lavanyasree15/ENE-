@@ -3,16 +3,36 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { AuthView } from './components/AuthView';
 import { BookEventPage, type BookingDraft } from './components/BookEventPage';
-import { BookingPreviewPage } from './components/BookingPreviewPage';
 import { LandingPage, type BookEventPreset } from './components/LandingPage';
-import { PublicFeedbackPage } from './components/PublicFeedbackPage';
-import { PublicRsvpPage } from './components/PublicRsvpPage';
-import { WorkspaceShell } from './components/WorkspaceShell';
 import { apiRequest, setSessionToken } from './lib/api';
 import type { BudgetPlanDoc, EventCategory, EventDoc, SafeUser } from './lib/types';
+
+const BookingPreviewPage = lazy(() =>
+  import('./components/BookingPreviewPage').then((m) => ({ default: m.BookingPreviewPage }))
+);
+const PublicFeedbackPage = lazy(() =>
+  import('./components/PublicFeedbackPage').then((m) => ({ default: m.PublicFeedbackPage }))
+);
+const PublicJoinPage = lazy(() =>
+  import('./components/PublicJoinPage').then((m) => ({ default: m.PublicJoinPage }))
+);
+const PublicRsvpPage = lazy(() =>
+  import('./components/PublicRsvpPage').then((m) => ({ default: m.PublicRsvpPage }))
+);
+const WorkspaceShell = lazy(() =>
+  import('./components/WorkspaceShell').then((m) => ({ default: m.WorkspaceShell }))
+);
+
+function ViewFallback() {
+  return (
+    <div className="min-h-screen bg-[#FFFCF4] flex items-center justify-center p-6">
+      <div className="w-6 h-6 rounded-full border-2 border-[#1A1614]/20 border-t-[#941C50] animate-spin" />
+    </div>
+  );
+}
 
 export default function App() {
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
@@ -20,6 +40,7 @@ export default function App() {
   // Public guest routes (no authentication required)
   const rsvpMatch = pathname.match(/^\/rsvp\/([^/]+)\/?$/);
   const feedbackMatch = pathname.match(/^\/feedback\/([^/]+)\/?$/);
+  const joinMatch = pathname.match(/^\/join\/([^/]+)\/?$/);
 
   const [view, setView] = useState<'landing' | 'book' | 'auth' | 'preview' | 'workspace'>(() =>
     pathname.replace(/\/+$/, '') === '/book' ? 'book' : 'landing'
@@ -60,7 +81,12 @@ export default function App() {
     setView(next);
     if (typeof window !== 'undefined') {
       const targetPath = next === 'book' ? '/book' : '/';
-      if (window.location.pathname !== targetPath && !window.location.pathname.startsWith('/rsvp') && !window.location.pathname.startsWith('/feedback')) {
+      if (
+        window.location.pathname !== targetPath &&
+        !window.location.pathname.startsWith('/rsvp') &&
+        !window.location.pathname.startsWith('/feedback') &&
+        !window.location.pathname.startsWith('/join')
+      ) {
         window.history.replaceState(null, '', targetPath);
       }
       window.scrollTo({ top: 0, behavior: 'auto' });
@@ -68,64 +94,84 @@ export default function App() {
   }
 
   if (rsvpMatch) {
-    return <PublicRsvpPage token={decodeURIComponent(rsvpMatch[1])} />;
+    return (
+      <Suspense fallback={<ViewFallback />}>
+        <PublicRsvpPage token={decodeURIComponent(rsvpMatch[1])} />
+      </Suspense>
+    );
+  }
+
+  if (joinMatch) {
+    return (
+      <Suspense fallback={<ViewFallback />}>
+        <PublicJoinPage eventId={decodeURIComponent(joinMatch[1])} />
+      </Suspense>
+    );
   }
 
   if (feedbackMatch) {
-    return <PublicFeedbackPage eventId={decodeURIComponent(feedbackMatch[1])} />;
+    return (
+      <Suspense fallback={<ViewFallback />}>
+        <PublicFeedbackPage eventId={decodeURIComponent(feedbackMatch[1])} />
+      </Suspense>
+    );
   }
 
   if (view === 'preview' && previewPayload && user && token) {
     return (
-      <BookingPreviewPage
-        event={previewPayload.event}
-        budget={previewPayload.budget}
-        autoGenerate={autoGeneratePreview}
-        onEventUpdated={(updatedEvent) =>
-          setPreviewPayload((prev) => (prev ? { ...prev, event: updatedEvent } : { event: updatedEvent, budget: null }))
-        }
-        onOpenWorkspace={() => {
-          setAutoGeneratePreview(false);
-          navigateView('workspace');
-        }}
-        onBackHome={() => {
-          setAutoGeneratePreview(false);
-          navigateView('landing');
-        }}
-        onBookAnother={() => {
-          setAutoGeneratePreview(false);
-          setPreviewPayload(null);
-          navigateView('book');
-        }}
-      />
+      <Suspense fallback={<ViewFallback />}>
+        <BookingPreviewPage
+          event={previewPayload.event}
+          budget={previewPayload.budget}
+          autoGenerate={autoGeneratePreview}
+          onEventUpdated={(updatedEvent) =>
+            setPreviewPayload((prev) => (prev ? { ...prev, event: updatedEvent } : { event: updatedEvent, budget: null }))
+          }
+          onOpenWorkspace={() => {
+            setAutoGeneratePreview(false);
+            navigateView('workspace');
+          }}
+          onBackHome={() => {
+            setAutoGeneratePreview(false);
+            navigateView('landing');
+          }}
+          onBookAnother={() => {
+            setAutoGeneratePreview(false);
+            setPreviewPayload(null);
+            navigateView('book');
+          }}
+        />
+      </Suspense>
     );
   }
 
   if (view === 'workspace' && user && token) {
     return (
-      <WorkspaceShell
-        user={user}
-        token={token}
-        presetCategory={presetCategory}
-        onClearPresetCategory={() => setPresetCategory(undefined)}
-        onOpenPreview={(payload) => {
-          setPresetCategory(undefined);
-          setPreviewPayload(payload);
-          setAutoGeneratePreview(true);
-          navigateView('preview');
-        }}
-        onUserUpdated={setUser}
-        onLogout={() => {
-          setSessionToken(null);
-          setToken(null);
-          setUser(null);
-          setPresetCategory(undefined);
-          setPendingBooking(null);
-          setPreviewPayload(null);
-          setAutoGeneratePreview(false);
-          navigateView('landing');
-        }}
-      />
+      <Suspense fallback={<ViewFallback />}>
+        <WorkspaceShell
+          user={user}
+          token={token}
+          presetCategory={presetCategory}
+          onClearPresetCategory={() => setPresetCategory(undefined)}
+          onOpenPreview={(payload) => {
+            setPresetCategory(undefined);
+            setPreviewPayload(payload);
+            setAutoGeneratePreview(true);
+            navigateView('preview');
+          }}
+          onUserUpdated={setUser}
+          onLogout={() => {
+            setSessionToken(null);
+            setToken(null);
+            setUser(null);
+            setPresetCategory(undefined);
+            setPendingBooking(null);
+            setPreviewPayload(null);
+            setAutoGeneratePreview(false);
+            navigateView('landing');
+          }}
+        />
+      </Suspense>
     );
   }
 

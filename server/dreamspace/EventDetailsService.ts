@@ -1,4 +1,4 @@
-import { getDb, makeId, saveDb } from '../db.ts';
+import { getCollections, makeId } from '../db.ts';
 import type {
   DreamspaceCategoryCapMap,
   DreamspaceConceptDoc,
@@ -93,7 +93,7 @@ export function hydrateConceptUrls(concept: DreamspaceConceptDoc): DreamspaceCon
   };
 }
 
-export function createDreamspaceEvent(ownerId: string, body: Record<string, unknown>): DreamspaceEventDoc {
+export async function createDreamspaceEvent(ownerId: string, body: Record<string, unknown>): Promise<DreamspaceEventDoc> {
   const eventName = asStr(body.eventName);
   if (eventName.length < 2) {
     throw new Error('Event name is required (at least 2 characters).');
@@ -178,36 +178,41 @@ export function createDreamspaceEvent(ownerId: string, body: Record<string, unkn
     updatedAt: now,
   };
 
-  const db = getDb();
-  db.dreamspaceEvents.unshift(doc);
-  saveDb(db);
+  const { dreamspaceEvents } = await getCollections();
+  await dreamspaceEvents.insertOne({ ...doc });
   return hydrateEventUrls(doc);
 }
 
-export function listDreamspaceEventsForUser(userId: string, role: string): DreamspaceEventDoc[] {
-  const db = getDb();
-  const rows = role === 'admin'
-    ? db.dreamspaceEvents
-    : db.dreamspaceEvents.filter((e) => e.ownerId === userId);
+export async function listDreamspaceEventsForUser(userId: string, role: string): Promise<DreamspaceEventDoc[]> {
+  const { dreamspaceEvents } = await getCollections();
+  const filter = role === 'admin' ? {} : { ownerId: userId };
+  const rows = await dreamspaceEvents
+    .find(filter, { projection: { _id: 0 } })
+    .sort({ createdAt: -1 })
+    .toArray();
   return rows.map(hydrateEventUrls);
 }
 
-export function findOwnedDreamspaceEvent(eventId: string, userId: string, role: string): DreamspaceEventDoc | null {
-  const db = getDb();
-  const event = db.dreamspaceEvents.find((e) => e.id === eventId);
+export async function findOwnedDreamspaceEvent(
+  eventId: string,
+  userId: string,
+  role: string
+): Promise<DreamspaceEventDoc | null> {
+  const { dreamspaceEvents } = await getCollections();
+  const event = await dreamspaceEvents.findOne({ id: eventId }, { projection: { _id: 0 } });
   if (!event) return null;
   if (event.ownerId !== userId && role !== 'admin') return null;
   return event;
 }
 
-export function addVenueImages(
+export async function addVenueImages(
   eventId: string,
   userId: string,
   role: string,
   uploads: Array<{ dataUrl: string; originalName?: string; angleLabel?: string }>
-): DreamspaceEventDoc {
-  const db = getDb();
-  const event = db.dreamspaceEvents.find((e) => e.id === eventId);
+): Promise<DreamspaceEventDoc> {
+  const { dreamspaceEvents } = await getCollections();
+  const event = await dreamspaceEvents.findOne({ id: eventId }, { projection: { _id: 0 } });
   if (!event || (event.ownerId !== userId && role !== 'admin')) {
     throw new Error('DreamSpace event not found.');
   }
@@ -232,13 +237,21 @@ export function addVenueImages(
     added.push(img);
   }
   event.updatedAt = new Date().toISOString();
-  saveDb(db);
+  await dreamspaceEvents.updateOne(
+    { id: event.id },
+    { $set: { venueImages: event.venueImages, updatedAt: event.updatedAt } }
+  );
   return hydrateEventUrls(event);
 }
 
-export function removeVenueImage(eventId: string, imageId: string, userId: string, role: string): DreamspaceEventDoc {
-  const db = getDb();
-  const event = db.dreamspaceEvents.find((e) => e.id === eventId);
+export async function removeVenueImage(
+  eventId: string,
+  imageId: string,
+  userId: string,
+  role: string
+): Promise<DreamspaceEventDoc> {
+  const { dreamspaceEvents } = await getCollections();
+  const event = await dreamspaceEvents.findOne({ id: eventId }, { projection: { _id: 0 } });
   if (!event || (event.ownerId !== userId && role !== 'admin')) {
     throw new Error('DreamSpace event not found.');
   }
@@ -249,6 +262,9 @@ export function removeVenueImage(eventId: string, imageId: string, userId: strin
   deleteMediaFile(event.id, target.filename);
   event.venueImages = event.venueImages.filter((img) => img.id !== imageId);
   event.updatedAt = new Date().toISOString();
-  saveDb(db);
+  await dreamspaceEvents.updateOne(
+    { id: event.id },
+    { $set: { venueImages: event.venueImages, updatedAt: event.updatedAt } }
+  );
   return hydrateEventUrls(event);
 }

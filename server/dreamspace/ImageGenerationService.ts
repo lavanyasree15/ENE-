@@ -1,5 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
-import { getDb, saveDb } from '../db.ts';
+import { getCollections } from '../db.ts';
 import { formatGeminiError } from './aiErrors.ts';
 import type {
   DreamspaceAreaKey,
@@ -621,21 +621,21 @@ export async function generateSingleAreaImage(
   };
 }
 
-export function startConceptImagesJob(conceptId: string, userId: string, role: string) {
-  const db = getDb();
-  const concept = db.dreamspaceConcepts.find((c) => c.conceptId === conceptId);
+export async function startConceptImagesJob(conceptId: string, userId: string, role: string) {
+  const { dreamspaceConcepts, dreamspaceEvents } = await getCollections();
+  const concept = await dreamspaceConcepts.findOne({ conceptId }, { projection: { _id: 0 } });
   if (!concept || (concept.ownerId !== userId && role !== 'admin')) {
     throw new Error('Concept not found.');
   }
-  const event = db.dreamspaceEvents.find((e) => e.id === concept.dreamspaceEventId);
+  const event = await dreamspaceEvents.findOne({ id: concept.dreamspaceEventId }, { projection: { _id: 0 } });
   if (!event) {
     throw new Error('Parent DreamSpace event not found.');
   }
 
-  const existing = findActiveJob('concept_images', event.id, concept.conceptId);
+  const existing = await findActiveJob('concept_images', event.id, concept.conceptId);
   if (existing) return existing;
 
-  const job = createJob({
+  const job = await createJob({
     ownerId: concept.ownerId,
     dreamspaceEventId: event.id,
     conceptId: concept.conceptId,
@@ -645,65 +645,76 @@ export function startConceptImagesJob(conceptId: string, userId: string, role: s
 
   // Run asynchronously so HTTP request returns immediately
   void (async () => {
-    const hasHf = Boolean(process.env.HF_TOKEN?.trim());
-    const ai = getAiClient();
-    const activeModel = getActiveImageModelLabel();
+    try {
+      const hasHf = Boolean(process.env.HF_TOKEN?.trim());
+      const ai = getAiClient();
+      const activeModel = getActiveImageModelLabel();
 
-    updateJob(job.id, {
-      status: 'running',
-      progressPct: 10,
-      stageMessage: hasHf
-        ? `Generating 5 custom decor visuals via Hugging Face (${activeModel})...`
-        : ai
-        ? `Generating 5 consistent visualizations via ${IMAGE_MODEL}...`
-        : 'Preparing labelled demo preview images (HF_TOKEN not configured)...',
-    });
-
-    let liveCount = 0;
-    let demoCount = 0;
-    let lastError: string | undefined;
-
-    for (let i = 0; i < AREA_ORDER.length; i++) {
-      const area = AREA_ORDER[i];
-      updateJob(job.id, {
-        progressPct: 12 + Math.round((i / AREA_ORDER.length) * 80),
+      await updateJob(job.id, {
+        status: 'running',
+        progressPct: 10,
         stageMessage: hasHf
-          ? `Generating ${AREA_LABELS[area]} with Hugging Face (${i + 1}/5)...`
-          : `Rendering ${AREA_LABELS[area]} (${i + 1}/5)...`,
+          ? `Generating 5 custom decor visuals via Hugging Face (${activeModel})...`
+          : ai
+          ? `Generating 5 consistent visualizations via ${IMAGE_MODEL}...`
+          : 'Preparing labelled demo preview images (HF_TOKEN not configured)...',
       });
 
-      const currentDb = getDb();
-      const liveConcept = currentDb.dreamspaceConcepts.find((c) => c.conceptId === conceptId);
-      const liveEvent = currentDb.dreamspaceEvents.find((e) => e.id === event.id);
-      if (!liveConcept || !liveEvent) break;
+      let liveCount = 0;
+      let demoCount = 0;
+      let lastError: string | undefined;
 
-      const asset = await generateSingleAreaImage(ai, liveEvent, liveConcept, area);
-      liveConcept.images[area] = asset;
-      liveConcept.updatedAt = new Date().toISOString();
-      saveDb(currentDb);
+      for (let i = 0; i < AREA_ORDER.length; i++) {
+        const area = AREA_ORDER[i];
+        await updateJob(job.id, {
+          progressPct: 12 + Math.round((i / AREA_ORDER.length) * 80),
+          stageMessage: hasHf
+            ? `Generating ${AREA_LABELS[area]} with Hugging Face (${i + 1}/5)...`
+            : `Rendering ${AREA_LABELS[area]} (${i + 1}/5)...`,
+        });
 
-      if (asset.mode === 'live') liveCount++;
-      else demoCount++;
-      if (asset.error) lastError = asset.error;
+        const cols = await getCollections();
+        const liveConcept = await cols.dreamspaceConcepts.findOne({ conceptId }, { projection: { _id: 0 } });
+        const liveEvent = await cols.dreamspaceEvents.findOne({ id: event.id }, { projection: { _id: 0 } });
+        if (!liveConcept || !liveEvent) break;
+
+        const asset = await generateSingleAreaImage(ai, liveEvent, liveConcept, area);
+        const now = new Date().toISOString();
+        await cols.dreamspaceConcepts.updateOne(
+          { conceptId },
+          { $set: { [`images.${area}`]: asset, updatedAt: now } }
+        );
+
+        if (asset.mode === 'live') liveCount++;
+        else demoCount++;
+        if (asset.error) lastError = asset.error;
+      }
+
+      const mode: 'live' | 'demo' = liveCount > 0 ? 'live' : 'demo';
+      await updateJob(job.id, {
+        status: 'completed',
+        progressPct: 100,
+        mode,
+        stageMessage:
+          liveCount === AREA_ORDER.length
+            ? hasHf
+              ? 'All 5 custom decor images generated via Hugging Face.'
+              : 'All 5 AI visualizations generated.'
+            : liveCount > 0
+            ? `${liveCount} live AI images generated, ${demoCount} in demo preview.`
+            : hasHf
+            ? 'Could not generate images from Hugging Face. Showing demo previews.'
+            : 'Loaded 5 demo previews. Add HF_TOKEN in Settings > Secrets for live Hugging Face images.',
+        error: lastError,
+      });
+    } catch (err) {
+      await updateJob(job.id, {
+        status: 'failed',
+        progressPct: 100,
+        stageMessage: 'Image generation job failed.',
+        error: err instanceof Error ? err.message : 'Unexpected job error',
+      }).catch(() => {});
     }
-
-    const mode: 'live' | 'demo' = liveCount > 0 ? 'live' : 'demo';
-    updateJob(job.id, {
-      status: 'completed',
-      progressPct: 100,
-      mode,
-      stageMessage:
-        liveCount === AREA_ORDER.length
-          ? hasHf
-            ? 'All 5 custom decor images generated via Hugging Face.'
-            : 'All 5 AI visualizations generated.'
-          : liveCount > 0
-          ? `${liveCount} live AI images generated, ${demoCount} in demo preview.`
-          : hasHf
-          ? 'Could not generate images from Hugging Face. Showing demo previews.'
-          : 'Loaded 5 demo previews. Add HF_TOKEN in Settings > Secrets for live Hugging Face images.',
-      error: lastError,
-    });
   })();
 
   return job;
@@ -747,12 +758,12 @@ export async function regenerateAreaImage(
   userId: string,
   role: string
 ): Promise<DreamspaceImageAsset> {
-  const db = getDb();
-  const concept = db.dreamspaceConcepts.find((c) => c.conceptId === conceptId);
+  const { dreamspaceConcepts, dreamspaceEvents } = await getCollections();
+  const concept = await dreamspaceConcepts.findOne({ conceptId }, { projection: { _id: 0 } });
   if (!concept || (concept.ownerId !== userId && role !== 'admin')) {
     throw new Error('Concept not found.');
   }
-  const event = db.dreamspaceEvents.find((e) => e.id === concept.dreamspaceEventId);
+  const event = await dreamspaceEvents.findOne({ id: concept.dreamspaceEventId }, { projection: { _id: 0 } });
   if (!event) {
     throw new Error('Parent DreamSpace event not found.');
   }
@@ -801,7 +812,16 @@ export async function regenerateAreaImage(
           concept.imageGenerationPrompts[area] = updatedPrompt;
           concept.images[area] = editedAsset;
           concept.updatedAt = new Date().toISOString();
-          saveDb(db);
+          await dreamspaceConcepts.updateOne(
+            { conceptId },
+            {
+              $set: {
+                [`imageGenerationPrompts.${area}`]: updatedPrompt,
+                [`images.${area}`]: editedAsset,
+                updatedAt: concept.updatedAt,
+              },
+            }
+          );
           return editedAsset;
         }
       } catch {
@@ -814,6 +834,15 @@ export async function regenerateAreaImage(
   concept.imageGenerationPrompts[area] = updatedPrompt;
   concept.images[area] = asset;
   concept.updatedAt = new Date().toISOString();
-  saveDb(db);
+  await dreamspaceConcepts.updateOne(
+    { conceptId },
+    {
+      $set: {
+        [`imageGenerationPrompts.${area}`]: updatedPrompt,
+        [`images.${area}`]: asset,
+        updatedAt: concept.updatedAt,
+      },
+    }
+  );
   return asset;
 }

@@ -1,4 +1,4 @@
-import { getDb, makeId, saveDb } from '../db.ts';
+import { getCollections, makeId } from '../db.ts';
 import type {
   DreamspaceConceptDoc,
   DreamspaceEditArea,
@@ -22,10 +22,15 @@ function captureSnapshot(concept: DreamspaceConceptDoc): DreamspaceVersionSnapsh
   ) as DreamspaceVersionSnapshot;
 }
 
-export function createInitialVersionIfMissing(concept: DreamspaceConceptDoc): DreamspaceVersionDoc {
-  const db = getDb();
-  const existing = db.dreamspaceVersions.filter((v) => v.conceptId === concept.conceptId);
+export async function createInitialVersionIfMissing(concept: DreamspaceConceptDoc): Promise<DreamspaceVersionDoc> {
+  const { dreamspaceVersions, dreamspaceConcepts } = await getCollections();
+  const existing = await dreamspaceVersions
+    .find({ conceptId: concept.conceptId }, { projection: { _id: 0 } })
+    .sort({ versionNumber: 1 })
+    .limit(1)
+    .toArray();
   if (existing.length > 0) return existing[0];
+
   const version: DreamspaceVersionDoc = {
     id: makeId('dsver'),
     conceptId: concept.conceptId,
@@ -37,33 +42,38 @@ export function createInitialVersionIfMissing(concept: DreamspaceConceptDoc): Dr
     snapshot: captureSnapshot(concept),
     createdAt: new Date().toISOString(),
   };
-  db.dreamspaceVersions.push(version);
+  await dreamspaceVersions.insertOne({ ...version });
   concept.activeVersionIndex = 0;
-  saveDb(db);
+  await dreamspaceConcepts.updateOne(
+    { conceptId: concept.conceptId },
+    { $set: { activeVersionIndex: 0 } }
+  );
   return version;
 }
 
-export function saveNewVersion(
+export async function saveNewVersion(
   concept: DreamspaceConceptDoc,
   params: { label: string; instruction?: string; editedArea?: DreamspaceEditArea; costDeltaINR: number }
-): DreamspaceVersionDoc {
-  const db = getDb();
-  createInitialVersionIfMissing(concept);
-  const existing = db.dreamspaceVersions
-    .filter((v) => v.conceptId === concept.conceptId)
-    .sort((a, b) => a.versionNumber - b.versionNumber);
+): Promise<DreamspaceVersionDoc> {
+  const { dreamspaceVersions, dreamspaceConcepts } = await getCollections();
+  await createInitialVersionIfMissing(concept);
+  const existing = await dreamspaceVersions
+    .find({ conceptId: concept.conceptId }, { projection: { _id: 0 } })
+    .sort({ versionNumber: 1 })
+    .toArray();
 
   // If user previously undid, trim redo branch cleanly before appending new edit
   if (concept.activeVersionIndex < existing.length - 1) {
-    const keepIds = new Set(existing.slice(0, concept.activeVersionIndex + 1).map((v) => v.id));
-    db.dreamspaceVersions = db.dreamspaceVersions.filter(
-      (v) => v.conceptId !== concept.conceptId || keepIds.has(v.id)
-    );
+    const deleteIds = existing.slice(concept.activeVersionIndex + 1).map((v) => v.id);
+    if (deleteIds.length > 0) {
+      await dreamspaceVersions.deleteMany({ conceptId: concept.conceptId, id: { $in: deleteIds } });
+    }
   }
 
-  const remaining = db.dreamspaceVersions
-    .filter((v) => v.conceptId === concept.conceptId)
-    .sort((a, b) => a.versionNumber - b.versionNumber);
+  const remaining = await dreamspaceVersions
+    .find({ conceptId: concept.conceptId }, { projection: { _id: 0 } })
+    .sort({ versionNumber: 1 })
+    .toArray();
   const nextNumber = (remaining[remaining.length - 1]?.versionNumber || 0) + 1;
 
   const version: DreamspaceVersionDoc = {
@@ -79,43 +89,47 @@ export function saveNewVersion(
     snapshot: captureSnapshot(concept),
     createdAt: new Date().toISOString(),
   };
-  db.dreamspaceVersions.push(version);
+  await dreamspaceVersions.insertOne({ ...version });
   concept.activeVersionIndex = remaining.length; // 0-indexed index of appended version
   concept.updatedAt = new Date().toISOString();
-  saveDb(db);
+  await dreamspaceConcepts.updateOne(
+    { conceptId: concept.conceptId },
+    { $set: { activeVersionIndex: concept.activeVersionIndex, updatedAt: concept.updatedAt } }
+  );
   return version;
 }
 
-export function listVersionsForConcept(conceptId: string, userId: string, role: string): {
+export async function listVersionsForConcept(conceptId: string, userId: string, role: string): Promise<{
   versions: Array<Omit<DreamspaceVersionDoc, 'snapshot'>>;
   activeVersionIndex: number;
-} {
-  const db = getDb();
-  const concept = db.dreamspaceConcepts.find((c) => c.conceptId === conceptId);
+}> {
+  const { dreamspaceConcepts, dreamspaceVersions } = await getCollections();
+  const concept = await dreamspaceConcepts.findOne({ conceptId }, { projection: { _id: 0 } });
   if (!concept || (concept.ownerId !== userId && role !== 'admin')) {
     throw new Error('Concept not found.');
   }
-  const versions = db.dreamspaceVersions
-    .filter((v) => v.conceptId === conceptId)
-    .sort((a, b) => a.versionNumber - b.versionNumber)
-    .map(({ snapshot: _snap, ...rest }) => rest);
+  const versions = await dreamspaceVersions
+    .find({ conceptId }, { projection: { _id: 0, snapshot: 0 } })
+    .sort({ versionNumber: 1 })
+    .toArray();
   return { versions, activeVersionIndex: concept.activeVersionIndex };
 }
 
-export function restoreConceptVersion(
+export async function restoreConceptVersion(
   conceptId: string,
   versionId: string,
   userId: string,
   role: string
-): { concept: DreamspaceConceptDoc; activeVersionIndex: number } {
-  const db = getDb();
-  const concept = db.dreamspaceConcepts.find((c) => c.conceptId === conceptId);
+): Promise<{ concept: DreamspaceConceptDoc; activeVersionIndex: number }> {
+  const { dreamspaceConcepts, dreamspaceVersions } = await getCollections();
+  const concept = await dreamspaceConcepts.findOne({ conceptId }, { projection: { _id: 0 } });
   if (!concept || (concept.ownerId !== userId && role !== 'admin')) {
     throw new Error('Concept not found.');
   }
-  const sorted = db.dreamspaceVersions
-    .filter((v) => v.conceptId === conceptId)
-    .sort((a, b) => a.versionNumber - b.versionNumber);
+  const sorted = await dreamspaceVersions
+    .find({ conceptId }, { projection: { _id: 0 } })
+    .sort({ versionNumber: 1 })
+    .toArray();
   const idx = sorted.findIndex((v) => v.id === versionId);
   if (idx < 0) {
     throw new Error('Design version not found.');
@@ -131,6 +145,23 @@ export function restoreConceptVersion(
   concept.images = snap.images;
   concept.activeVersionIndex = idx;
   concept.updatedAt = new Date().toISOString();
-  saveDb(db);
+
+  await dreamspaceConcepts.updateOne(
+    { conceptId },
+    {
+      $set: {
+        conceptName: concept.conceptName,
+        themeDescription: concept.themeDescription,
+        colorPalette: concept.colorPalette,
+        decorationSections: concept.decorationSections,
+        estimatedCosts: concept.estimatedCosts,
+        budgetTotal: concept.budgetTotal,
+        remainingBudget: concept.remainingBudget,
+        images: concept.images,
+        activeVersionIndex: concept.activeVersionIndex,
+        updatedAt: concept.updatedAt,
+      },
+    }
+  );
   return { concept: hydrateConceptUrls(concept), activeVersionIndex: idx };
 }

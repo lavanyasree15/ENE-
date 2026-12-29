@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
-import { getDb } from './db.ts';
+import { getAdminConfig, getCollections, isDatabaseUnavailableError } from './db.ts';
 import type { UserRole } from './types.ts';
 
 // Ephemeral in-memory fallback when JWT_SECRET is not provided in the environment
@@ -103,34 +103,42 @@ export function extractBearer(req: Request): string | null {
   return token || null;
 }
 
-export function requireAuth(req: Request, res: Response, next: NextFunction): void {
+export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   const token = extractBearer(req);
   if (!token) {
     res.status(401).json({ error: 'Authentication required. Please sign in.' });
     return;
   }
   const payload = verifyToken(token);
-  if (!payload) {
+  if (!payload || typeof payload.sub !== 'string') {
     res.status(401).json({ error: 'Session expired or invalid. Please sign in again.' });
     return;
   }
-  const db = getDb();
-  const user = db.users.find((u) => u.id === payload.sub);
-  if (!user) {
-    res.status(401).json({ error: 'Account not found. Please sign in again.' });
-    return;
+  try {
+    const { users } = await getCollections();
+    const user = await users.findOne({ id: payload.sub }, { projection: { _id: 0 } });
+    if (!user) {
+      res.status(401).json({ error: 'Account not found. Please sign in again.' });
+      return;
+    }
+    if (user.suspended) {
+      res.status(403).json({ error: 'This account has been suspended by an administrator.' });
+      return;
+    }
+    req.user = {
+      ...payload,
+      role: user.role,
+      name: user.name,
+      email: user.email,
+    };
+    next();
+  } catch (err) {
+    if (isDatabaseUnavailableError(err)) {
+      res.status(503).json({ error: err.message });
+      return;
+    }
+    next(err);
   }
-  if (user.suspended) {
-    res.status(403).json({ error: 'This account has been suspended by an administrator.' });
-    return;
-  }
-  req.user = {
-    ...payload,
-    role: user.role,
-    name: user.name,
-    email: user.email,
-  };
-  next();
 }
 
 export function requireAdmin(req: Request, res: Response, next: NextFunction): void {
@@ -145,11 +153,11 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction): v
   next();
 }
 
-export function isAdminConfigured(): boolean {
+export async function isAdminConfigured(): Promise<boolean> {
   const envPass = process.env.ADMIN_PASSCODE?.trim();
   if (envPass) return true;
-  const db = getDb();
-  return Boolean(db.adminConfig?.claimed);
+  const adminConfig = await getAdminConfig();
+  return Boolean(adminConfig?.claimed);
 }
 
 export function verifyEnvAdminPasscode(passcode: string): boolean {

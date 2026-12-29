@@ -1,4 +1,4 @@
-import { getDb, makeId, saveDb } from '../db.ts';
+import { getCollections, makeId } from '../db.ts';
 import type { DreamspaceAreaKey, DreamspaceJobDoc } from '../types.ts';
 
 const activeJobKeys = new Map<string, string>();
@@ -12,17 +12,17 @@ function jobDedupeKey(
   return `${type}:${dreamspaceEventId}:${conceptId || 'event'}:${targetArea || 'all'}`;
 }
 
-export function findActiveJob(
+export async function findActiveJob(
   type: DreamspaceJobDoc['type'],
   dreamspaceEventId: string,
   conceptId?: string,
   targetArea?: DreamspaceAreaKey
-): DreamspaceJobDoc | null {
+): Promise<DreamspaceJobDoc | null> {
   const key = jobDedupeKey(type, dreamspaceEventId, conceptId, targetArea);
   const jobId = activeJobKeys.get(key);
   if (!jobId) return null;
-  const db = getDb();
-  const job = db.dreamspaceJobs.find((j) => j.id === jobId);
+  const { dreamspaceJobs } = await getCollections();
+  const job = await dreamspaceJobs.findOne({ id: jobId }, { projection: { _id: 0 } });
   if (!job || job.status === 'completed' || job.status === 'failed') {
     activeJobKeys.delete(key);
     return null;
@@ -30,14 +30,14 @@ export function findActiveJob(
   return job;
 }
 
-export function createJob(params: {
+export async function createJob(params: {
   ownerId: string;
   dreamspaceEventId: string;
   conceptId?: string;
   type: DreamspaceJobDoc['type'];
   stageMessage: string;
   targetArea?: DreamspaceAreaKey;
-}): DreamspaceJobDoc {
+}): Promise<DreamspaceJobDoc> {
   const now = new Date().toISOString();
   const job: DreamspaceJobDoc = {
     id: makeId('dsjob'),
@@ -52,27 +52,37 @@ export function createJob(params: {
     createdAt: now,
     updatedAt: now,
   };
-  const db = getDb();
-  db.dreamspaceJobs.unshift(job);
-  if (db.dreamspaceJobs.length > 200) {
-    db.dreamspaceJobs = db.dreamspaceJobs.slice(0, 200);
+  const { dreamspaceJobs } = await getCollections();
+  await dreamspaceJobs.insertOne({ ...job });
+
+  // Trim jobs beyond 200 most recent
+  const overflow = await dreamspaceJobs
+    .find({}, { projection: { _id: 0, id: 1 } })
+    .sort({ createdAt: -1 })
+    .skip(200)
+    .limit(50)
+    .toArray();
+  if (overflow.length > 0) {
+    await dreamspaceJobs.deleteMany({ id: { $in: overflow.map((o) => o.id) } });
   }
-  saveDb(db);
 
   const key = jobDedupeKey(params.type, params.dreamspaceEventId, params.conceptId, params.targetArea);
   activeJobKeys.set(key, job.id);
   return job;
 }
 
-export function updateJob(
+export async function updateJob(
   jobId: string,
   patch: Partial<Pick<DreamspaceJobDoc, 'status' | 'progressPct' | 'stageMessage' | 'mode' | 'error'>>
-): DreamspaceJobDoc | null {
-  const db = getDb();
-  const job = db.dreamspaceJobs.find((j) => j.id === jobId);
+): Promise<DreamspaceJobDoc | null> {
+  const { dreamspaceJobs } = await getCollections();
+  const updatedAt = new Date().toISOString();
+  const job = await dreamspaceJobs.findOneAndUpdate(
+    { id: jobId },
+    { $set: { ...patch, updatedAt } },
+    { returnDocument: 'after', projection: { _id: 0 } }
+  );
   if (!job) return null;
-  Object.assign(job, patch, { updatedAt: new Date().toISOString() });
-  saveDb(db);
 
   if (job.status === 'completed' || job.status === 'failed') {
     const key = jobDedupeKey(job.type, job.dreamspaceEventId, job.conceptId, job.targetArea);
@@ -83,9 +93,9 @@ export function updateJob(
   return job;
 }
 
-export function getJobForUser(jobId: string, userId: string, role: string): DreamspaceJobDoc | null {
-  const db = getDb();
-  const job = db.dreamspaceJobs.find((j) => j.id === jobId);
+export async function getJobForUser(jobId: string, userId: string, role: string): Promise<DreamspaceJobDoc | null> {
+  const { dreamspaceJobs } = await getCollections();
+  const job = await dreamspaceJobs.findOne({ id: jobId }, { projection: { _id: 0 } });
   if (!job) return null;
   if (job.ownerId !== userId && role !== 'admin') return null;
   return job;

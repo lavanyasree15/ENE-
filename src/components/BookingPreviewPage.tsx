@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { BrandLogo } from './BrandLogo';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
@@ -231,9 +232,7 @@ export function BookingPreviewPage({
             onClick={onBackHome}
             className="flex items-center gap-2.5 shrink-0 cursor-pointer text-left"
           >
-            <span className="w-8 h-8 rounded-lg bg-[#941C50] border border-[#C59E5B]/60 text-[#FFFCF4] font-display font-bold text-base flex items-center justify-center">
-              E
-            </span>
+            <BrandLogo className="w-8 h-8" variant="badge" />
             <span className="flex flex-col leading-none">
               <span className="font-display text-lg font-bold tracking-tight text-[#FFFCF4]">ENE-Repeat</span>
               <span className="text-[10px] font-medium text-[#E6C792] mt-0.5">Booking Preview Output</span>

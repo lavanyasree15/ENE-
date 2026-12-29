@@ -1,3 +1,4 @@
+import './telemetry.js';
 import 'dotenv/config';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -30,7 +31,19 @@ import {
   verifyPassword,
 } from './server/auth.ts';
 import { calculateBudgetPlan, runWhatIfSimulation } from './server/calculations.ts';
-import { getDb, makeId, recordActivity, saveDb, toSafeUser } from './server/db.ts';
+import {
+  closeDb,
+  connectDb,
+  getAdminConfig,
+  getCollections,
+  getDatabaseStatus,
+  isDatabaseUnavailableError,
+  makeId,
+  pingDb,
+  recordActivity,
+  saveAdminConfig,
+  toSafeUser,
+} from './server/db.ts';
 import { seedStarterEventsForUser } from './server/starterSeed.ts';
 import type {
   BudgetAllocationItem,
@@ -80,9 +93,18 @@ function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-function findOwnedEvent(eventId: string, userId: string, role: string): EventDoc | null {
-  const db = getDb();
-  const event = db.events.find((e) => e.id === eventId);
+function asyncRoute(
+  handler: (req: Request, res: Response, next: NextFunction) => Promise<void>
+) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    Promise.resolve(handler(req, res, next)).catch(next);
+  };
+}
+
+async function findOwnedEvent(eventId: string, userId: string, role: string): Promise<EventDoc | null> {
+  if (typeof eventId !== 'string' || !eventId) return null;
+  const { events } = await getCollections();
+  const event = await events.findOne({ id: eventId }, { projection: { _id: 0 } });
   if (!event) return null;
   if (event.ownerId !== userId && role !== 'admin') return null;
   return event;
@@ -101,35 +123,45 @@ async function startServer() {
     express.json({ limit: '2mb' })(req, res, next);
   });
 
-  // Minimal health check (no internal info exposed)
-  app.get('/api/health', (_req, res) => {
+  // Minimal health check (no secrets or internal URIs exposed)
+  app.get('/api/health', asyncRoute(async (_req, res) => {
+    await pingDb();
+    const dbStatus = getDatabaseStatus();
     res.json({
       ok: true,
       aiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      database: {
+        provider: dbStatus.provider,
+        configured: dbStatus.configured,
+        connected: dbStatus.connected,
+        dbName: dbStatus.dbName,
+        migratedFromJson: dbStatus.migratedFromJson,
+        lastError: dbStatus.lastError,
+      },
     });
-  });
+  }));
 
   // ============================================
   // AUTHENTICATION & ADMIN SETUP
   // ============================================
 
-  app.get('/api/admin/setup-status', (_req, res) => {
+  app.get('/api/admin/setup-status', asyncRoute(async (_req, res) => {
     const hasEnvPass = Boolean(process.env.ADMIN_PASSCODE?.trim());
-    const db = getDb();
+    const adminConfig = await getAdminConfig();
     res.json({
-      adminConfigured: isAdminConfigured(),
+      adminConfigured: await isAdminConfigured(),
       usesEnvPasscode: hasEnvPass,
-      claimed: Boolean(db.adminConfig?.claimed),
+      claimed: Boolean(adminConfig?.claimed),
     });
-  });
+  }));
 
-  app.post('/api/admin/claim', (req, res) => {
+  app.post('/api/admin/claim', asyncRoute(async (req, res) => {
     if (process.env.ADMIN_PASSCODE?.trim()) {
       res.status(403).json({ error: 'Admin access is managed by server environment configuration.' });
       return;
     }
-    const db = getDb();
-    if (db.adminConfig?.claimed) {
+    const existingAdminConfig = await getAdminConfig();
+    if (existingAdminConfig?.claimed) {
       res.status(409).json({ error: 'An administrator account has already been claimed.' });
       return;
     }
@@ -147,12 +179,24 @@ async function startServer() {
     const { hash, salt } = hashPassword(password);
     const now = new Date().toISOString();
 
-    let user = db.users.find((u) => u.email === email);
+    const { users } = await getCollections();
+    let user: UserDoc | null = await users.findOne({ email }, { projection: { _id: 0 } });
     if (user) {
       user.role = 'admin';
       user.passwordHash = hash;
       user.passwordSalt = salt;
       user.name = name || user.name;
+      await users.updateOne(
+        { id: user.id },
+        {
+          $set: {
+            role: 'admin',
+            passwordHash: hash,
+            passwordSalt: salt,
+            name: user.name,
+          },
+        }
+      );
     } else {
       user = {
         id: makeId('usr'),
@@ -167,22 +211,21 @@ async function startServer() {
         suspended: false,
         createdAt: now,
       };
-      db.users.push(user);
+      await users.insertOne({ ...user });
     }
 
-    db.adminConfig = {
+    await saveAdminConfig({
       claimed: true,
       email,
       passwordHash: hash,
       passwordSalt: salt,
       claimedAt: now,
-    };
-    saveDb(db);
+    });
     const token = signToken(user);
     res.status(201).json({ token, user: toSafeUser(user) });
-  });
+  }));
 
-  app.post('/api/auth/register', (req, res) => {
+  app.post('/api/auth/register', asyncRoute(async (req, res) => {
     const name = asString(req.body?.name);
     const email = asString(req.body?.email).toLowerCase();
     const password = asString(req.body?.password);
@@ -205,8 +248,9 @@ async function startServer() {
       return;
     }
 
-    const db = getDb();
-    if (db.users.some((u) => u.email === email)) {
+    const { users } = await getCollections();
+    const existing = await users.findOne({ email }, { projection: { _id: 0, id: 1 } });
+    if (existing) {
       res.status(409).json({ error: 'An account with that email already exists.' });
       return;
     }
@@ -225,14 +269,13 @@ async function startServer() {
       suspended: false,
       createdAt: new Date().toISOString(),
     };
-    db.users.push(user);
-    saveDb(db);
+    await users.insertOne({ ...user });
 
     const token = signToken(user);
     res.status(201).json({ token, user: toSafeUser(user) });
-  });
+  }));
 
-  app.post('/api/auth/login', (req, res) => {
+  app.post('/api/auth/login', asyncRoute(async (req, res) => {
     const email = asString(req.body?.email).toLowerCase();
     const password = asString(req.body?.password);
 
@@ -241,10 +284,10 @@ async function startServer() {
       return;
     }
 
-    const db = getDb();
+    const { users } = await getCollections();
     // Env-configured admin passcode login override
     if (process.env.ADMIN_PASSCODE?.trim() && verifyEnvAdminPasscode(password)) {
-      let adminUser = db.users.find((u) => u.email === email);
+      let adminUser: UserDoc | null = await users.findOne({ email }, { projection: { _id: 0 } });
       if (!adminUser) {
         const { hash, salt } = hashPassword(password);
         adminUser = {
@@ -260,18 +303,17 @@ async function startServer() {
           suspended: false,
           createdAt: new Date().toISOString(),
         };
-        db.users.push(adminUser);
-        saveDb(db);
+        await users.insertOne({ ...adminUser });
       } else if (adminUser.role !== 'admin') {
         adminUser.role = 'admin';
-        saveDb(db);
+        await users.updateOne({ id: adminUser.id }, { $set: { role: 'admin' } });
       }
       const token = signToken(adminUser);
       res.json({ token, user: toSafeUser(adminUser) });
       return;
     }
 
-    const user = db.users.find((u) => u.email === email);
+    const user = await users.findOne({ email }, { projection: { _id: 0 } });
     if (!user || !verifyPassword(password, user.passwordHash, user.passwordSalt)) {
       res.status(401).json({ error: 'Invalid email or password.' });
       return;
@@ -283,50 +325,81 @@ async function startServer() {
 
     const token = signToken(user);
     res.json({ token, user: toSafeUser(user) });
-  });
+  }));
 
-  app.get('/api/auth/me', requireAuth, (req, res) => {
-    const db = getDb();
-    const user = db.users.find((u) => u.id === req.user!.sub);
+  app.get('/api/auth/me', requireAuth, asyncRoute(async (req, res) => {
+    const { users } = await getCollections();
+    const user = await users.findOne({ id: req.user!.sub }, { projection: { _id: 0 } });
     if (!user) {
       res.status(404).json({ error: 'User not found.' });
       return;
     }
     res.json({ user: toSafeUser(user) });
-  });
+  }));
 
-  app.patch('/api/auth/profile', requireAuth, (req, res) => {
-    const db = getDb();
-    const user = db.users.find((u) => u.id === req.user!.sub);
+  app.patch('/api/auth/profile', requireAuth, asyncRoute(async (req, res) => {
+    const { users } = await getCollections();
+    const user = await users.findOne({ id: req.user!.sub }, { projection: { _id: 0 } });
     if (!user) {
       res.status(404).json({ error: 'User not found.' });
       return;
     }
+    const patch: Partial<UserDoc> = {};
     const name = asString(req.body?.name);
-    if (name.length >= 2) user.name = name;
-    if (typeof req.body?.organization === 'string') user.organization = req.body.organization.trim().slice(0, 120);
-    if (typeof req.body?.city === 'string') user.city = req.body.city.trim().slice(0, 80);
+    if (name.length >= 2) {
+      user.name = name;
+      patch.name = name;
+    }
+    if (typeof req.body?.organization === 'string') {
+      user.organization = req.body.organization.trim().slice(0, 120);
+      patch.organization = user.organization;
+    }
+    if (typeof req.body?.city === 'string') {
+      user.city = req.body.city.trim().slice(0, 80);
+      patch.city = user.city;
+    }
     if (VALID_LANGUAGES.includes(req.body?.preferredLanguage)) {
       user.preferredLanguage = req.body.preferredLanguage;
+      patch.preferredLanguage = user.preferredLanguage;
     }
-    saveDb(db);
+    if (Object.keys(patch).length > 0) {
+      await users.updateOne({ id: user.id }, { $set: patch });
+    }
     res.json({ user: toSafeUser(user) });
-  });
+  }));
 
   // ============================================
   // DASHBOARD SUMMARY & STARTER DATA
   // ============================================
 
-  app.get('/api/dashboard', requireAuth, (req, res) => {
-    const db = getDb();
+  app.get('/api/dashboard', requireAuth, asyncRoute(async (req, res) => {
+    const cols = await getCollections();
     const userId = req.user!.sub;
     const isAdmin = req.user!.role === 'admin';
-    const events = isAdmin ? db.events : db.events.filter((e) => e.ownerId === userId);
-    const eventIds = new Set(events.map((e) => e.id));
-    const tasks = db.tasks.filter((t) => eventIds.has(t.eventId));
-    const budgets = db.budgets.filter((b) => eventIds.has(b.eventId));
-    const guests = db.guests.filter((g) => eventIds.has(g.eventId));
-    const activity = (isAdmin ? db.activityLog : db.activityLog.filter((a) => a.ownerId === userId)).slice(0, 12);
+    const projection = { _id: 0 };
+
+    const events = await cols.events
+      .find(isAdmin ? {} : { ownerId: userId }, { projection })
+      .sort({ createdAt: -1 })
+      .toArray();
+    const eventIds = events.map((e) => e.id);
+
+    const [tasks, budgets, guests, activity] = await Promise.all([
+      eventIds.length > 0
+        ? cols.tasks.find({ eventId: { $in: eventIds } }, { projection }).sort({ createdAt: -1 }).toArray()
+        : Promise.resolve([]),
+      eventIds.length > 0
+        ? cols.budgets.find({ eventId: { $in: eventIds } }, { projection }).toArray()
+        : Promise.resolve([]),
+      eventIds.length > 0
+        ? cols.guests.find({ eventId: { $in: eventIds } }, { projection }).sort({ createdAt: -1 }).toArray()
+        : Promise.resolve([]),
+      cols.activityLog
+        .find(isAdmin ? {} : { ownerId: userId }, { projection })
+        .sort({ createdAt: -1 })
+        .limit(12)
+        .toArray(),
+    ]);
 
     const totalBudget = events.reduce((sum, e) => sum + e.budget, 0);
     const totalActual = budgets.reduce((sum, b) => sum + b.actualTotal, 0);
@@ -349,32 +422,37 @@ async function startServer() {
       tasks,
       activity,
     });
-  });
+  }));
 
-  app.post('/api/dashboard/load-starter', requireAuth, (req, res) => {
-    const db = getDb();
-    const existing = db.events.filter((e) => e.ownerId === req.user!.sub);
+  app.post('/api/dashboard/load-starter', requireAuth, asyncRoute(async (req, res) => {
+    const { events } = await getCollections();
+    const existing = await events
+      .find({ ownerId: req.user!.sub }, { projection: { _id: 0 } })
+      .sort({ createdAt: -1 })
+      .toArray();
     if (existing.length > 0) {
       res.json({ events: existing, message: 'Workspace already has events.' });
       return;
     }
-    const created = seedStarterEventsForUser(req.user!.sub, req.user!.name);
+    const created = await seedStarterEventsForUser(req.user!.sub, req.user!.name);
     res.status(201).json({ events: created });
-  });
+  }));
 
   // ============================================
   // EVENTS CRUD
   // ============================================
 
-  app.get('/api/events', requireAuth, (req, res) => {
-    const db = getDb();
-    const events = req.user!.role === 'admin'
-      ? db.events
-      : db.events.filter((e) => e.ownerId === req.user!.sub);
-    res.json({ events });
-  });
+  app.get('/api/events', requireAuth, asyncRoute(async (req, res) => {
+    const { events } = await getCollections();
+    const filter = req.user!.role === 'admin' ? {} : { ownerId: req.user!.sub };
+    const list = await events
+      .find(filter, { projection: { _id: 0 } })
+      .sort({ createdAt: -1 })
+      .toArray();
+    res.json({ events: list });
+  }));
 
-  app.post('/api/events', requireAuth, (req, res) => {
+  app.post('/api/events', requireAuth, asyncRoute(async (req, res) => {
     const name = asString(req.body?.name);
     const category = VALID_CATEGORIES.includes(req.body?.category) ? req.body.category : 'Celebration';
     const date = asString(req.body?.date);
@@ -424,18 +502,17 @@ async function startServer() {
       updatedAt: now,
     };
 
-    const db = getDb();
-    db.events.unshift(event);
+    const cols = await getCollections();
     const budgetPlan = calculateBudgetPlan({
       eventId: event.id,
       category: event.category,
       totalBudget: event.budget,
       expectedGuests: event.expectedGuests,
     });
-    db.budgets.push(budgetPlan);
-    saveDb(db);
+    await cols.events.insertOne({ ...event });
+    await cols.budgets.replaceOne({ eventId: event.id }, { ...budgetPlan }, { upsert: true });
 
-    const activity = recordActivity(
+    const activity = await recordActivity(
       event.ownerId,
       req.user!.name,
       'Created Event',
@@ -444,32 +521,36 @@ async function startServer() {
     );
     broadcastToEvent(event.id, event.ownerId, 'activity:added', { activity });
     res.status(201).json({ event, budget: budgetPlan });
-  });
+  }));
 
-  app.get('/api/events/:id', requireAuth, (req, res) => {
-    const event = findOwnedEvent(req.params.id, req.user!.sub, req.user!.role);
+  app.get('/api/events/:id', requireAuth, asyncRoute(async (req, res) => {
+    const event = await findOwnedEvent(req.params.id, req.user!.sub, req.user!.role);
     if (!event) {
       res.status(404).json({ error: 'Event not found.' });
       return;
     }
-    const db = getDb();
-    const budget = db.budgets.find((b) => b.eventId === event.id)
+    const cols = await getCollections();
+    const projection = { _id: 0 };
+    const [budgetDoc, tasks, guests, reviews, sentimentDoc, emergencyPlans] = await Promise.all([
+      cols.budgets.findOne({ eventId: event.id }, { projection }),
+      cols.tasks.find({ eventId: event.id }, { projection }).sort({ createdAt: -1 }).toArray(),
+      cols.guests.find({ eventId: event.id }, { projection }).sort({ createdAt: -1 }).toArray(),
+      cols.reviews.find({ eventId: event.id }, { projection }).sort({ createdAt: -1 }).toArray(),
+      cols.sentiments.findOne({ eventId: event.id }, { projection }),
+      cols.emergencyPlans.find({ eventId: event.id }, { projection }).sort({ createdAt: -1 }).toArray(),
+    ]);
+    const budget = budgetDoc
       ?? calculateBudgetPlan({
         eventId: event.id,
         category: event.category,
         totalBudget: event.budget,
         expectedGuests: event.expectedGuests,
       });
-    const tasks = db.tasks.filter((t) => t.eventId === event.id);
-    const guests = db.guests.filter((g) => g.eventId === event.id);
-    const reviews = db.reviews.filter((r) => r.eventId === event.id);
-    const sentiment = db.sentiments.find((s) => s.eventId === event.id) || null;
-    const emergencyPlans = db.emergencyPlans.filter((p) => p.eventId === event.id);
-    res.json({ event, budget, tasks, guests, reviews, sentiment, emergencyPlans });
-  });
+    res.json({ event, budget, tasks, guests, reviews, sentiment: sentimentDoc || null, emergencyPlans });
+  }));
 
-  app.patch('/api/events/:id', requireAuth, (req, res) => {
-    const event = findOwnedEvent(req.params.id, req.user!.sub, req.user!.role);
+  app.patch('/api/events/:id', requireAuth, asyncRoute(async (req, res) => {
+    const event = await findOwnedEvent(req.params.id, req.user!.sub, req.user!.role);
     if (!event) {
       res.status(404).json({ error: 'Event not found.' });
       return;
@@ -484,6 +565,9 @@ async function startServer() {
     if (typeof body.location === 'string') event.location = body.location.trim();
     if (typeof body.audienceType === 'string') event.audienceType = body.audienceType.trim();
     if (typeof body.purpose === 'string') event.purpose = body.purpose.trim();
+    if (body.entryMode === 'open' || body.entryMode === 'invite_only') {
+      event.entryMode = body.entryMode;
+    }
     if (VALID_LANGUAGES.includes(body.preferredLanguage)) event.preferredLanguage = body.preferredLanguage;
     if (typeof body.themePreferences === 'string') event.themePreferences = body.themePreferences.trim();
     if (VALID_STATUSES.includes(body.status)) event.status = body.status;
@@ -498,8 +582,8 @@ async function startServer() {
     }
     event.updatedAt = new Date().toISOString();
 
-    const db = getDb();
-    const existingBudget = db.budgets.find((b) => b.eventId === event.id);
+    const cols = await getCollections();
+    const existingBudget = await cols.budgets.findOne({ eventId: event.id }, { projection: { _id: 0 } });
     const actualMap: Partial<Record<BudgetAllocationItem['category'], number>> = {};
     if (existingBudget) {
       for (const a of existingBudget.allocations) actualMap[a.category] = a.actualAmount;
@@ -511,38 +595,40 @@ async function startServer() {
       expectedGuests: event.expectedGuests,
       existingActuals: actualMap,
     });
-    const idx = db.budgets.findIndex((b) => b.eventId === event.id);
-    if (idx >= 0) db.budgets[idx] = updatedBudget;
-    else db.budgets.push(updatedBudget);
 
-    saveDb(db);
+    await Promise.all([
+      cols.events.replaceOne({ id: event.id }, { ...event }),
+      cols.budgets.replaceOne({ eventId: event.id }, { ...updatedBudget }, { upsert: true }),
+    ]);
+
     broadcastToEvent(event.id, event.ownerId, 'event:updated', { event, budget: updatedBudget });
     res.json({ event, budget: updatedBudget });
-  });
+  }));
 
-  app.delete('/api/events/:id', requireAuth, (req, res) => {
-    const event = findOwnedEvent(req.params.id, req.user!.sub, req.user!.role);
+  app.delete('/api/events/:id', requireAuth, asyncRoute(async (req, res) => {
+    const event = await findOwnedEvent(req.params.id, req.user!.sub, req.user!.role);
     if (!event) {
       res.status(404).json({ error: 'Event not found.' });
       return;
     }
-    const db = getDb();
-    db.events = db.events.filter((e) => e.id !== event.id);
-    db.budgets = db.budgets.filter((b) => b.eventId !== event.id);
-    db.tasks = db.tasks.filter((t) => t.eventId !== event.id);
-    db.guests = db.guests.filter((g) => g.eventId !== event.id);
-    db.reviews = db.reviews.filter((r) => r.eventId !== event.id);
-    db.sentiments = db.sentiments.filter((s) => s.eventId !== event.id);
-    db.emergencyPlans = db.emergencyPlans.filter((p) => p.eventId !== event.id);
-    saveDb(db);
+    const cols = await getCollections();
+    await Promise.all([
+      cols.events.deleteOne({ id: event.id }),
+      cols.budgets.deleteMany({ eventId: event.id }),
+      cols.tasks.deleteMany({ eventId: event.id }),
+      cols.guests.deleteMany({ eventId: event.id }),
+      cols.reviews.deleteMany({ eventId: event.id }),
+      cols.sentiments.deleteMany({ eventId: event.id }),
+      cols.emergencyPlans.deleteMany({ eventId: event.id }),
+    ]);
     res.json({ deleted: true, id: event.id });
-  });
+  }));
 
   // ============================================
   // BUDGET MAGIC SLIDER
   // ============================================
 
-  app.post('/api/budgets/calculate', requireAuth, (req, res) => {
+  app.post('/api/budgets/calculate', requireAuth, asyncRoute(async (req, res) => {
     const eventId = asString(req.body?.eventId);
     const totalBudget = asNumber(req.body?.totalBudget, 150000);
     const expectedGuests = asNumber(req.body?.expectedGuests, 100);
@@ -557,13 +643,13 @@ async function startServer() {
       : undefined;
 
     if (eventId) {
-      const event = findOwnedEvent(eventId, req.user!.sub, req.user!.role);
+      const event = await findOwnedEvent(eventId, req.user!.sub, req.user!.role);
       if (!event) {
         res.status(404).json({ error: 'Event not found.' });
         return;
       }
-      const db = getDb();
-      const prev = db.budgets.find((b) => b.eventId === event.id);
+      const cols = await getCollections();
+      const prev = await cols.budgets.findOne({ eventId: event.id }, { projection: { _id: 0 } });
       const existingActuals: Partial<Record<BudgetAllocationItem['category'], number>> = {};
       if (prev) {
         for (const a of prev.allocations) existingActuals[a.category] = a.actualAmount;
@@ -581,11 +667,14 @@ async function startServer() {
       if (req.body?.persist === true) {
         event.budget = plan.totalBudget;
         event.updatedAt = new Date().toISOString();
-        const idx = db.budgets.findIndex((b) => b.eventId === event.id);
-        if (idx >= 0) db.budgets[idx] = plan;
-        else db.budgets.push(plan);
-        saveDb(db);
-        recordActivity(event.ownerId, req.user!.name, 'Updated Budget', `Set ₹${plan.totalBudget.toLocaleString('en-IN')} for ${event.name}`, event.id);
+        await Promise.all([
+          cols.events.updateOne(
+            { id: event.id },
+            { $set: { budget: event.budget, updatedAt: event.updatedAt } }
+          ),
+          cols.budgets.replaceOne({ eventId: event.id }, { ...plan }, { upsert: true }),
+        ]);
+        await recordActivity(event.ownerId, req.user!.name, 'Updated Budget', `Set ₹${plan.totalBudget.toLocaleString('en-IN')} for ${event.name}`, event.id);
         broadcastToEvent(event.id, event.ownerId, 'budget:updated', { budget: plan });
       }
       res.json({ budget: plan });
@@ -601,7 +690,7 @@ async function startServer() {
       actualOverrides,
     });
     res.json({ budget: plan });
-  });
+  }));
 
   // ============================================
   // WHAT-IF SIMULATOR
@@ -631,7 +720,7 @@ async function startServer() {
   app.post('/api/ai/event-dna', requireAuth, async (req, res) => {
     try {
       const eventId = asString(req.body?.eventId);
-      const event = eventId ? findOwnedEvent(eventId, req.user!.sub, req.user!.role) : null;
+      const event = eventId ? await findOwnedEvent(eventId, req.user!.sub, req.user!.role) : null;
       if (eventId && !event) {
         res.status(404).json({ error: 'Event not found.' });
         return;
@@ -653,13 +742,17 @@ async function startServer() {
       if (event) {
         event.dna = dna;
         event.updatedAt = new Date().toISOString();
-        saveDb();
-        recordActivity(event.ownerId, req.user!.name, 'Generated Event DNA', `${dna.themeName} for ${event.name}`, event.id);
+        const { events } = await getCollections();
+        await events.updateOne(
+          { id: event.id },
+          { $set: { dna, updatedAt: event.updatedAt } }
+        );
+        await recordActivity(event.ownerId, req.user!.name, 'Generated Event DNA', `${dna.themeName} for ${event.name}`, event.id);
         broadcastToEvent(event.id, event.ownerId, 'event:updated', { event });
       }
       res.json({ dna });
     } catch (err) {
-      const status = err instanceof AiServiceError ? err.status : 500;
+      const status = isDatabaseUnavailableError(err) ? 503 : err instanceof AiServiceError ? err.status : 500;
       res.status(status).json({ error: err instanceof Error ? err.message : 'Failed to generate Event DNA.' });
     }
   });
@@ -695,13 +788,16 @@ async function startServer() {
     }
   });
 
-  app.get('/api/ideas', requireAuth, (req, res) => {
-    const db = getDb();
-    const ideas = db.savedIdeas.filter((i) => i.ownerId === req.user!.sub);
+  app.get('/api/ideas', requireAuth, asyncRoute(async (req, res) => {
+    const { savedIdeas } = await getCollections();
+    const ideas = await savedIdeas
+      .find({ ownerId: req.user!.sub }, { projection: { _id: 0 } })
+      .sort({ createdAt: -1 })
+      .toArray();
     res.json({ ideas });
-  });
+  }));
 
-  app.post('/api/ideas', requireAuth, (req, res) => {
+  app.post('/api/ideas', requireAuth, asyncRoute(async (req, res) => {
     const body = req.body || {};
     const uniqueTheme = asString(body.uniqueTheme);
     if (!uniqueTheme) {
@@ -725,28 +821,26 @@ async function startServer() {
         : [],
       createdAt: new Date().toISOString(),
     };
-    const db = getDb();
-    db.savedIdeas.unshift(idea);
-    saveDb(db);
+    const { savedIdeas } = await getCollections();
+    await savedIdeas.insertOne({ ...idea });
     res.status(201).json({ idea });
-  });
+  }));
 
-  app.delete('/api/ideas/:id', requireAuth, (req, res) => {
-    const db = getDb();
-    const target = db.savedIdeas.find((i) => i.id === req.params.id);
+  app.delete('/api/ideas/:id', requireAuth, asyncRoute(async (req, res) => {
+    const { savedIdeas } = await getCollections();
+    const target = await savedIdeas.findOne({ id: req.params.id }, { projection: { _id: 0 } });
     if (!target || (target.ownerId !== req.user!.sub && req.user!.role !== 'admin')) {
       res.status(404).json({ error: 'Saved idea not found.' });
       return;
     }
-    db.savedIdeas = db.savedIdeas.filter((i) => i.id !== req.params.id);
-    saveDb(db);
+    await savedIdeas.deleteOne({ id: req.params.id });
     res.json({ deleted: true });
-  });
+  }));
 
   app.post('/api/ai/poster-concept', requireAuth, async (req, res) => {
     try {
       const eventId = asString(req.body?.eventId);
-      const event = eventId ? findOwnedEvent(eventId, req.user!.sub, req.user!.role) : null;
+      const event = eventId ? await findOwnedEvent(eventId, req.user!.sub, req.user!.role) : null;
       const concept = await generatePosterConcept({
         eventName: asString(req.body?.eventName, event?.name || 'Special Celebration'),
         category: VALID_CATEGORIES.includes(req.body?.category)
@@ -761,11 +855,15 @@ async function startServer() {
       if (event) {
         event.posterConcept = concept;
         event.updatedAt = new Date().toISOString();
-        saveDb();
+        const { events } = await getCollections();
+        await events.updateOne(
+          { id: event.id },
+          { $set: { posterConcept: concept, updatedAt: event.updatedAt } }
+        );
       }
       res.json({ concept });
     } catch (err) {
-      const status = err instanceof AiServiceError ? err.status : 500;
+      const status = isDatabaseUnavailableError(err) ? 503 : err instanceof AiServiceError ? err.status : 500;
       res.status(status).json({ error: err instanceof Error ? err.message : 'Failed to generate poster copy.' });
     }
   });
@@ -773,7 +871,7 @@ async function startServer() {
   app.post('/api/ai/emergency-plan', requireAuth, async (req, res) => {
     try {
       const eventId = asString(req.body?.eventId);
-      const event = findOwnedEvent(eventId, req.user!.sub, req.user!.role);
+      const event = await findOwnedEvent(eventId, req.user!.sub, req.user!.role);
       if (!event) {
         res.status(404).json({ error: 'Event not found.' });
         return;
@@ -798,13 +896,12 @@ async function startServer() {
         ...generated,
         createdAt: new Date().toISOString(),
       };
-      const db = getDb();
-      db.emergencyPlans.unshift(plan);
-      saveDb(db);
-      recordActivity(event.ownerId, req.user!.name, 'Contingency Plan Ready', `${scenario} plan for ${event.name}`, event.id);
+      const { emergencyPlans } = await getCollections();
+      await emergencyPlans.insertOne({ ...plan });
+      await recordActivity(event.ownerId, req.user!.name, 'Contingency Plan Ready', `${scenario} plan for ${event.name}`, event.id);
       res.status(201).json({ plan });
     } catch (err) {
-      const status = err instanceof AiServiceError ? err.status : 500;
+      const status = isDatabaseUnavailableError(err) ? 503 : err instanceof AiServiceError ? err.status : 500;
       res.status(status).json({ error: err instanceof Error ? err.message : 'Failed to generate emergency plan.' });
     }
   });
@@ -812,7 +909,7 @@ async function startServer() {
   app.post('/api/ai/schedule-plan', requireAuth, async (req, res) => {
     try {
       const eventId = asString(req.body?.eventId);
-      const event = findOwnedEvent(eventId, req.user!.sub, req.user!.role);
+      const event = await findOwnedEvent(eventId, req.user!.sub, req.user!.role);
       if (!event) {
         res.status(404).json({ error: 'Event not found.' });
         return;
@@ -829,7 +926,7 @@ async function startServer() {
         purpose: event.purpose,
       });
 
-      const db = getDb();
+      const cols = await getCollections();
       event.schedulePlan = schedulePlan;
       event.updatedAt = new Date().toISOString();
 
@@ -851,14 +948,19 @@ async function startServer() {
             createdAt: now,
             updatedAt: now,
           };
-          db.tasks.unshift(task);
           createdTasks.push(task);
+        }
+        await cols.tasks.insertMany(createdTasks.map((t) => ({ ...t })));
+        for (const task of createdTasks) {
           broadcastToEvent(event.id, event.ownerId, 'task:created', { task });
         }
       }
 
-      saveDb(db);
-      recordActivity(
+      await cols.events.updateOne(
+        { id: event.id },
+        { $set: { schedulePlan, updatedAt: event.updatedAt } }
+      );
+      await recordActivity(
         event.ownerId,
         req.user!.name,
         'Generated Run-of-Show',
@@ -868,7 +970,7 @@ async function startServer() {
       broadcastToEvent(event.id, event.ownerId, 'event:updated', { event });
       res.json({ schedulePlan, suggestedTasks, createdTasks });
     } catch (err) {
-      const status = err instanceof AiServiceError ? err.status : 500;
+      const status = isDatabaseUnavailableError(err) ? 503 : err instanceof AiServiceError ? err.status : 500;
       res.status(status).json({ error: err instanceof Error ? err.message : 'Failed to generate schedule.' });
     }
   });
@@ -876,7 +978,7 @@ async function startServer() {
   app.post('/api/ai/food-menu', requireAuth, async (req, res) => {
     try {
       const eventId = asString(req.body?.eventId);
-      const event = findOwnedEvent(eventId, req.user!.sub, req.user!.role);
+      const event = await findOwnedEvent(eventId, req.user!.sub, req.user!.role);
       if (!event) {
         res.status(404).json({ error: 'Event not found.' });
         return;
@@ -893,12 +995,16 @@ async function startServer() {
       });
       event.foodMenu = foodMenu;
       event.updatedAt = new Date().toISOString();
-      saveDb();
-      recordActivity(event.ownerId, req.user!.name, 'Generated Food Menu', `${dietaryPreference} menu for ${event.name}`, event.id);
+      const { events } = await getCollections();
+      await events.updateOne(
+        { id: event.id },
+        { $set: { foodMenu, updatedAt: event.updatedAt } }
+      );
+      await recordActivity(event.ownerId, req.user!.name, 'Generated Food Menu', `${dietaryPreference} menu for ${event.name}`, event.id);
       broadcastToEvent(event.id, event.ownerId, 'event:updated', { event });
       res.json({ foodMenu });
     } catch (err) {
-      const status = err instanceof AiServiceError ? err.status : 500;
+      const status = isDatabaseUnavailableError(err) ? 503 : err instanceof AiServiceError ? err.status : 500;
       res.status(status).json({ error: err instanceof Error ? err.message : 'Failed to generate food menu.' });
     }
   });
@@ -906,7 +1012,7 @@ async function startServer() {
   app.post('/api/ai/resource-plan', requireAuth, async (req, res) => {
     try {
       const eventId = asString(req.body?.eventId);
-      const event = findOwnedEvent(eventId, req.user!.sub, req.user!.role);
+      const event = await findOwnedEvent(eventId, req.user!.sub, req.user!.role);
       if (!event) {
         res.status(404).json({ error: 'Event not found.' });
         return;
@@ -921,12 +1027,16 @@ async function startServer() {
       });
       event.resourcePlan = resourcePlan;
       event.updatedAt = new Date().toISOString();
-      saveDb();
-      recordActivity(event.ownerId, req.user!.name, 'Generated Vendor Plan', `${resourcePlan.vendors.length} vendors & equipment plan for ${event.name}`, event.id);
+      const { events } = await getCollections();
+      await events.updateOne(
+        { id: event.id },
+        { $set: { resourcePlan, updatedAt: event.updatedAt } }
+      );
+      await recordActivity(event.ownerId, req.user!.name, 'Generated Vendor Plan', `${resourcePlan.vendors.length} vendors & equipment plan for ${event.name}`, event.id);
       broadcastToEvent(event.id, event.ownerId, 'event:updated', { event });
       res.json({ resourcePlan });
     } catch (err) {
-      const status = err instanceof AiServiceError ? err.status : 500;
+      const status = isDatabaseUnavailableError(err) ? 503 : err instanceof AiServiceError ? err.status : 500;
       res.status(status).json({ error: err instanceof Error ? err.message : 'Failed to generate vendors & resources plan.' });
     }
   });
@@ -934,7 +1044,7 @@ async function startServer() {
   app.post('/api/ai/entertainment-plan', requireAuth, async (req, res) => {
     try {
       const eventId = asString(req.body?.eventId);
-      const event = findOwnedEvent(eventId, req.user!.sub, req.user!.role);
+      const event = await findOwnedEvent(eventId, req.user!.sub, req.user!.role);
       if (!event) {
         res.status(404).json({ error: 'Event not found.' });
         return;
@@ -949,12 +1059,16 @@ async function startServer() {
       });
       event.entertainmentPlan = entertainmentPlan;
       event.updatedAt = new Date().toISOString();
-      saveDb();
-      recordActivity(event.ownerId, req.user!.name, 'Generated Games & Acts', `Entertainment plan for ${event.name}`, event.id);
+      const { events } = await getCollections();
+      await events.updateOne(
+        { id: event.id },
+        { $set: { entertainmentPlan, updatedAt: event.updatedAt } }
+      );
+      await recordActivity(event.ownerId, req.user!.name, 'Generated Games & Acts', `Entertainment plan for ${event.name}`, event.id);
       broadcastToEvent(event.id, event.ownerId, 'event:updated', { event });
       res.json({ entertainmentPlan });
     } catch (err) {
-      const status = err instanceof AiServiceError ? err.status : 500;
+      const status = isDatabaseUnavailableError(err) ? 503 : err instanceof AiServiceError ? err.status : 500;
       res.status(status).json({ error: err instanceof Error ? err.message : 'Failed to generate games & entertainment plan.' });
     }
   });
@@ -962,7 +1076,7 @@ async function startServer() {
   app.post('/api/ai/speeches', requireAuth, async (req, res) => {
     try {
       const eventId = asString(req.body?.eventId);
-      const event = findOwnedEvent(eventId, req.user!.sub, req.user!.role);
+      const event = await findOwnedEvent(eventId, req.user!.sub, req.user!.role);
       if (!event) {
         res.status(404).json({ error: 'Event not found.' });
         return;
@@ -981,12 +1095,16 @@ async function startServer() {
       });
       event.speechesPlan = speechesPlan;
       event.updatedAt = new Date().toISOString();
-      saveDb();
-      recordActivity(event.ownerId, req.user!.name, 'Generated Speeches', `${language} speeches & announcements for ${event.name}`, event.id);
+      const { events } = await getCollections();
+      await events.updateOne(
+        { id: event.id },
+        { $set: { speechesPlan, updatedAt: event.updatedAt } }
+      );
+      await recordActivity(event.ownerId, req.user!.name, 'Generated Speeches', `${language} speeches & announcements for ${event.name}`, event.id);
       broadcastToEvent(event.id, event.ownerId, 'event:updated', { event });
       res.json({ speechesPlan });
     } catch (err) {
-      const status = err instanceof AiServiceError ? err.status : 500;
+      const status = isDatabaseUnavailableError(err) ? 503 : err instanceof AiServiceError ? err.status : 500;
       res.status(status).json({ error: err instanceof Error ? err.message : 'Failed to generate speeches.' });
     }
   });
@@ -994,7 +1112,7 @@ async function startServer() {
   app.post('/api/ai/guest-suggestions', requireAuth, async (req, res) => {
     try {
       const eventId = asString(req.body?.eventId);
-      const event = findOwnedEvent(eventId, req.user!.sub, req.user!.role);
+      const event = await findOwnedEvent(eventId, req.user!.sub, req.user!.role);
       if (!event) {
         res.status(404).json({ error: 'Event not found.' });
         return;
@@ -1006,7 +1124,7 @@ async function startServer() {
         audienceType: event.audienceType,
         count,
       });
-      const db = getDb();
+      const { guests } = await getCollections();
       const now = new Date().toISOString();
       const createdGuests: GuestDoc[] = [];
       for (const s of suggestions) {
@@ -1029,21 +1147,24 @@ async function startServer() {
           createdAt: now,
           updatedAt: now,
         };
-        db.guests.unshift(guest);
         createdGuests.push(guest);
-        broadcastToEvent(event.id, event.ownerId, 'guest:updated', { guest });
       }
-      saveDb(db);
-      recordActivity(event.ownerId, req.user!.name, 'Generated Guest List', `Added ${createdGuests.length} starter guest entries to ${event.name}`, event.id);
+      if (createdGuests.length > 0) {
+        await guests.insertMany(createdGuests.map((g) => ({ ...g })));
+        for (const guest of createdGuests) {
+          broadcastToEvent(event.id, event.ownerId, 'guest:updated', { guest });
+        }
+      }
+      await recordActivity(event.ownerId, req.user!.name, 'Generated Guest List', `Added ${createdGuests.length} starter guest entries to ${event.name}`, event.id);
       res.status(201).json({ guests: createdGuests });
     } catch (err) {
-      const status = err instanceof AiServiceError ? err.status : 500;
+      const status = isDatabaseUnavailableError(err) ? 503 : err instanceof AiServiceError ? err.status : 500;
       res.status(status).json({ error: err instanceof Error ? err.message : 'Failed to generate guest list.' });
     }
   });
 
-  app.post('/api/events/:id/generate-blueprint', requireAuth, async (req, res) => {
-    const event = findOwnedEvent(req.params.id, req.user!.sub, req.user!.role);
+  app.post('/api/events/:id/generate-blueprint', requireAuth, asyncRoute(async (req, res) => {
+    const event = await findOwnedEvent(req.params.id, req.user!.sub, req.user!.role);
     if (!event) {
       res.status(404).json({ error: 'Event not found.' });
       return;
@@ -1125,13 +1246,13 @@ async function startServer() {
     ]);
 
     const [dnaRes, schedRes, posterRes, menuRes, vendorRes, gamesRes, speechRes] = results;
-    const db = getDb();
+    const cols = await getCollections();
     const createdTasks: TaskDoc[] = [];
 
     if (dnaRes.status === 'fulfilled') event.dna = dnaRes.value;
     if (schedRes.status === 'fulfilled') {
       event.schedulePlan = schedRes.value.schedulePlan;
-      const existingCount = db.tasks.filter((t) => t.eventId === event.id).length;
+      const existingCount = await cols.tasks.countDocuments({ eventId: event.id });
       if (existingCount === 0 && schedRes.value.suggestedTasks.length > 0) {
         const now = new Date().toISOString();
         for (const item of schedRes.value.suggestedTasks) {
@@ -1149,9 +1270,9 @@ async function startServer() {
             createdAt: now,
             updatedAt: now,
           };
-          db.tasks.unshift(task);
           createdTasks.push(task);
         }
+        await cols.tasks.insertMany(createdTasks.map((t) => ({ ...t })));
       }
     }
     if (posterRes.status === 'fulfilled') event.posterConcept = posterRes.value;
@@ -1170,37 +1291,44 @@ async function startServer() {
     }
 
     event.updatedAt = new Date().toISOString();
-    saveDb(db);
-    recordActivity(event.ownerId, req.user!.name, 'Generated Full AI Blueprint', `${fulfilledCount}/7 modules generated for ${event.name}`, event.id);
+    await cols.events.replaceOne({ id: event.id }, { ...event });
+    await recordActivity(event.ownerId, req.user!.name, 'Generated Full AI Blueprint', `${fulfilledCount}/7 modules generated for ${event.name}`, event.id);
     broadcastToEvent(event.id, event.ownerId, 'event:updated', { event });
 
-    const budget = db.budgets.find((b) => b.eventId === event.id)
+    const [budgetDoc, tasks] = await Promise.all([
+      cols.budgets.findOne({ eventId: event.id }, { projection: { _id: 0 } }),
+      cols.tasks.find({ eventId: event.id }, { projection: { _id: 0 } }).sort({ createdAt: -1 }).toArray(),
+    ]);
+    const budget = budgetDoc
       ?? calculateBudgetPlan({
         eventId: event.id,
         category: event.category,
         totalBudget: event.budget,
         expectedGuests: event.expectedGuests,
       });
-    const tasks = db.tasks.filter((t) => t.eventId === event.id);
     res.json({ event, budget, tasks, generatedModules: fulfilledCount });
-  });
+  }));
 
   // ============================================
   // TASKS & REAL-TIME UPDATES
   // ============================================
 
-  app.get('/api/events/:eventId/tasks', requireAuth, (req, res) => {
-    const event = findOwnedEvent(req.params.eventId, req.user!.sub, req.user!.role);
+  app.get('/api/events/:eventId/tasks', requireAuth, asyncRoute(async (req, res) => {
+    const event = await findOwnedEvent(req.params.eventId, req.user!.sub, req.user!.role);
     if (!event) {
       res.status(404).json({ error: 'Event not found.' });
       return;
     }
-    const db = getDb();
-    res.json({ tasks: db.tasks.filter((t) => t.eventId === event.id) });
-  });
+    const { tasks } = await getCollections();
+    const list = await tasks
+      .find({ eventId: event.id }, { projection: { _id: 0 } })
+      .sort({ createdAt: -1 })
+      .toArray();
+    res.json({ tasks: list });
+  }));
 
-  app.post('/api/events/:eventId/tasks', requireAuth, (req, res) => {
-    const event = findOwnedEvent(req.params.eventId, req.user!.sub, req.user!.role);
+  app.post('/api/events/:eventId/tasks', requireAuth, asyncRoute(async (req, res) => {
+    const event = await findOwnedEvent(req.params.eventId, req.user!.sub, req.user!.role);
     if (!event) {
       res.status(404).json({ error: 'Event not found.' });
       return;
@@ -1227,22 +1355,21 @@ async function startServer() {
       createdAt: now,
       updatedAt: now,
     };
-    const db = getDb();
-    db.tasks.unshift(task);
-    saveDb(db);
+    const { tasks } = await getCollections();
+    await tasks.insertOne({ ...task });
     broadcastToEvent(event.id, event.ownerId, 'task:created', { task });
-    recordActivity(event.ownerId, req.user!.name, 'Added Task', `${task.title} (${event.name})`, event.id);
+    await recordActivity(event.ownerId, req.user!.name, 'Added Task', `${task.title} (${event.name})`, event.id);
     res.status(201).json({ task });
-  });
+  }));
 
-  app.patch('/api/tasks/:id', requireAuth, (req, res) => {
-    const db = getDb();
-    const task = db.tasks.find((t) => t.id === req.params.id);
+  app.patch('/api/tasks/:id', requireAuth, asyncRoute(async (req, res) => {
+    const { tasks } = await getCollections();
+    const task = await tasks.findOne({ id: req.params.id }, { projection: { _id: 0 } });
     if (!task) {
       res.status(404).json({ error: 'Task not found.' });
       return;
     }
-    const event = findOwnedEvent(task.eventId, req.user!.sub, req.user!.role);
+    const event = await findOwnedEvent(task.eventId, req.user!.sub, req.user!.role);
     if (!event) {
       res.status(403).json({ error: 'Access denied.' });
       return;
@@ -1256,45 +1383,48 @@ async function startServer() {
     if (VALID_TASK_STATUSES.includes(body.status)) task.status = body.status;
     if (typeof body.notes === 'string') task.notes = body.notes.trim();
     task.updatedAt = new Date().toISOString();
-    saveDb(db);
+    await tasks.replaceOne({ id: task.id }, { ...task });
     broadcastToEvent(event.id, event.ownerId, 'task:updated', { task });
     res.json({ task });
-  });
+  }));
 
-  app.delete('/api/tasks/:id', requireAuth, (req, res) => {
-    const db = getDb();
-    const task = db.tasks.find((t) => t.id === req.params.id);
+  app.delete('/api/tasks/:id', requireAuth, asyncRoute(async (req, res) => {
+    const { tasks } = await getCollections();
+    const task = await tasks.findOne({ id: req.params.id }, { projection: { _id: 0 } });
     if (!task) {
       res.status(404).json({ error: 'Task not found.' });
       return;
     }
-    const event = findOwnedEvent(task.eventId, req.user!.sub, req.user!.role);
+    const event = await findOwnedEvent(task.eventId, req.user!.sub, req.user!.role);
     if (!event) {
       res.status(403).json({ error: 'Access denied.' });
       return;
     }
-    db.tasks = db.tasks.filter((t) => t.id !== task.id);
-    saveDb(db);
+    await tasks.deleteOne({ id: task.id });
     broadcastToEvent(event.id, event.ownerId, 'task:deleted', { id: task.id });
     res.json({ deleted: true });
-  });
+  }));
 
   // ============================================
   // GUESTS, INVITE LINKS & QR CHECK-IN
   // ============================================
 
-  app.get('/api/events/:eventId/guests', requireAuth, (req, res) => {
-    const event = findOwnedEvent(req.params.eventId, req.user!.sub, req.user!.role);
+  app.get('/api/events/:eventId/guests', requireAuth, asyncRoute(async (req, res) => {
+    const event = await findOwnedEvent(req.params.eventId, req.user!.sub, req.user!.role);
     if (!event) {
       res.status(404).json({ error: 'Event not found.' });
       return;
     }
-    const db = getDb();
-    res.json({ guests: db.guests.filter((g) => g.eventId === event.id) });
-  });
+    const { guests } = await getCollections();
+    const list = await guests
+      .find({ eventId: event.id }, { projection: { _id: 0 } })
+      .sort({ createdAt: -1 })
+      .toArray();
+    res.json({ guests: list });
+  }));
 
-  app.post('/api/events/:eventId/guests', requireAuth, (req, res) => {
-    const event = findOwnedEvent(req.params.eventId, req.user!.sub, req.user!.role);
+  app.post('/api/events/:eventId/guests', requireAuth, asyncRoute(async (req, res) => {
+    const event = await findOwnedEvent(req.params.eventId, req.user!.sub, req.user!.role);
     if (!event) {
       res.status(404).json({ error: 'Event not found.' });
       return;
@@ -1326,21 +1456,20 @@ async function startServer() {
       createdAt: now,
       updatedAt: now,
     };
-    const db = getDb();
-    db.guests.unshift(guest);
-    saveDb(db);
+    const { guests } = await getCollections();
+    await guests.insertOne({ ...guest });
     broadcastToEvent(event.id, event.ownerId, 'guest:updated', { guest });
     res.status(201).json({ guest });
-  });
+  }));
 
-  app.patch('/api/guests/:id', requireAuth, (req, res) => {
-    const db = getDb();
-    const guest = db.guests.find((g) => g.id === req.params.id);
+  app.patch('/api/guests/:id', requireAuth, asyncRoute(async (req, res) => {
+    const { guests } = await getCollections();
+    const guest = await guests.findOne({ id: req.params.id }, { projection: { _id: 0 } });
     if (!guest) {
       res.status(404).json({ error: 'Guest not found.' });
       return;
     }
-    const event = findOwnedEvent(guest.eventId, req.user!.sub, req.user!.role);
+    const event = await findOwnedEvent(guest.eventId, req.user!.sub, req.user!.role);
     if (!event) {
       res.status(403).json({ error: 'Access denied.' });
       return;
@@ -1361,64 +1490,228 @@ async function startServer() {
     }
     if (typeof body.note === 'string') guest.note = body.note.trim();
     guest.updatedAt = new Date().toISOString();
-    saveDb(db);
+    await guests.replaceOne({ id: guest.id }, { ...guest });
     broadcastToEvent(event.id, event.ownerId, 'guest:updated', { guest });
     res.json({ guest });
-  });
+  }));
 
-  app.post('/api/guests/checkin-token', requireAuth, (req, res) => {
-    const token = asString(req.body?.inviteToken).trim();
-    const db = getDb();
-    const guest = db.guests.find((g) => g.inviteToken === token);
+  app.post('/api/guests/checkin-token', requireAuth, asyncRoute(async (req, res) => {
+    const rawInput = asString(req.body?.inviteToken).trim();
+    if (!rawInput) {
+      res.status(400).json({ error: 'Check-in code or invitation QR is required.' });
+      return;
+    }
+    // Accept either the raw pass code or a full /rsvp/<token> invitation URL
+    const rsvpUrlMatch = rawInput.match(/\/rsvp\/([^/?#\s]+)/i);
+    const token = rsvpUrlMatch ? decodeURIComponent(rsvpUrlMatch[1]) : rawInput;
+    const expectedEventId = asString(req.body?.eventId).trim();
+
+    const { guests } = await getCollections();
+    const guest = await guests.findOne({ inviteToken: token }, { projection: { _id: 0 } });
     if (!guest) {
-      res.status(404).json({ error: 'No guest matches that check-in code.' });
+      res.status(404).json({ error: 'Invalid pass: no invited guest matches that QR code.' });
       return;
     }
-    const event = findOwnedEvent(guest.eventId, req.user!.sub, req.user!.role);
+    const event = await findOwnedEvent(guest.eventId, req.user!.sub, req.user!.role);
     if (!event) {
-      res.status(403).json({ error: 'That pass belongs to a different organizer event.' });
+      res.status(403).json({ error: 'Access denied: this pass belongs to another organizer event.' });
       return;
     }
+    if (expectedEventId && guest.eventId !== expectedEventId) {
+      res.status(403).json({
+        error: `Access denied: this pass is for "${event.name}", not the currently selected event.`,
+      });
+      return;
+    }
+
+    if (guest.checkedIn) {
+      res.json({
+        guest,
+        eventName: event.name,
+        alreadyCheckedIn: true,
+        declinedWarning: false,
+      });
+      return;
+    }
+
+    if (guest.rsvpStatus === 'Decline') {
+      res.json({
+        guest,
+        eventName: event.name,
+        alreadyCheckedIn: false,
+        declinedWarning: true,
+      });
+      return;
+    }
+
     guest.checkedIn = true;
     guest.checkedInAt = new Date().toISOString();
     if (guest.rsvpStatus === 'Pending') guest.rsvpStatus = 'Accept';
     guest.updatedAt = new Date().toISOString();
-    saveDb(db);
+    await guests.replaceOne({ id: guest.id }, { ...guest });
     broadcastToEvent(event.id, event.ownerId, 'guest:updated', { guest });
-    recordActivity(event.ownerId, req.user!.name, 'Guest Checked In', `${guest.name} checked in to ${event.name}`, event.id);
-    res.json({ guest, eventName: event.name });
-  });
+    await recordActivity(
+      event.ownerId,
+      req.user!.name,
+      'Verified QR Check-In',
+      `${guest.name} (${guest.group}) verified & checked in to ${event.name}`,
+      event.id
+    );
+    res.json({
+      guest,
+      eventName: event.name,
+      alreadyCheckedIn: false,
+      declinedWarning: false,
+    });
+  }));
 
-  app.delete('/api/guests/:id', requireAuth, (req, res) => {
-    const db = getDb();
-    const guest = db.guests.find((g) => g.id === req.params.id);
+  app.delete('/api/guests/:id', requireAuth, asyncRoute(async (req, res) => {
+    const { guests } = await getCollections();
+    const guest = await guests.findOne({ id: req.params.id }, { projection: { _id: 0 } });
     if (!guest) {
       res.status(404).json({ error: 'Guest not found.' });
       return;
     }
-    const event = findOwnedEvent(guest.eventId, req.user!.sub, req.user!.role);
+    const event = await findOwnedEvent(guest.eventId, req.user!.sub, req.user!.role);
     if (!event) {
       res.status(403).json({ error: 'Access denied.' });
       return;
     }
-    db.guests = db.guests.filter((g) => g.id !== guest.id);
-    saveDb(db);
+    await guests.deleteOne({ id: guest.id });
     broadcastToEvent(event.id, event.ownerId, 'guest:deleted', { id: guest.id });
     res.json({ deleted: true });
-  });
+  }));
 
   // ============================================
   // PUBLIC RSVP (NO LOGIN REQUIRED)
   // ============================================
 
-  app.get('/api/public/rsvp/:token', (req, res) => {
-    const db = getDb();
-    const guest = db.guests.find((g) => g.inviteToken === req.params.token);
+  app.get('/api/public/events/:eventId/join', asyncRoute(async (req, res) => {
+    const eventId = asString(req.params.eventId);
+    if (!eventId) {
+      res.status(404).json({ error: 'Event QR link not found.' });
+      return;
+    }
+    const cols = await getCollections();
+    const event = await cols.events.findOne({ id: eventId }, { projection: { _id: 0 } });
+    if (!event) {
+      res.status(404).json({ error: 'Event not found or no longer available.' });
+      return;
+    }
+    res.json({
+      event: {
+        id: event.id,
+        name: event.name,
+        category: event.category,
+        date: event.date,
+        startTime: event.startTime || '',
+        endTime: event.endTime,
+        venue: event.venue,
+        location: event.location,
+        dressCode: event.dna?.dressCode || '',
+        themeName: event.dna?.themeName || '',
+        entryMode: event.entryMode || 'open',
+      },
+    });
+  }));
+
+  app.post('/api/public/events/:eventId/join', asyncRoute(async (req, res) => {
+    const eventId = asString(req.params.eventId);
+    if (!eventId) {
+      res.status(404).json({ error: 'Event QR link not found.' });
+      return;
+    }
+    const name = asString(req.body?.name).slice(0, 80);
+    if (name.length < 2) {
+      res.status(400).json({ error: 'Please enter your full name.' });
+      return;
+    }
+    const cols = await getCollections();
+    const event = await cols.events.findOne({ id: eventId }, { projection: { _id: 0 } });
+    if (!event) {
+      res.status(404).json({ error: 'Event not found or no longer available.' });
+      return;
+    }
+    if (event.entryMode === 'invite_only') {
+      res.status(403).json({
+        error: 'This event is invite-only. Please present your unique personal QR invitation at the entrance.',
+      });
+      return;
+    }
+
+    const email = asString(req.body?.email).slice(0, 120);
+    const phone = asString(req.body?.phone).slice(0, 30);
+    const group = asString(req.body?.group, 'Guest').slice(0, 40) || 'Guest';
+    const plusOnes = Math.max(0, Math.min(5, Math.round(asNumber(req.body?.plusOnes, 0))));
+    const validMeals: GuestDoc['mealPreference'][] = [
+      'Standard',
+      'Vegetarian',
+      'Vegan',
+      'Jain',
+      'No Preference',
+    ];
+    const mealPreference: GuestDoc['mealPreference'] = validMeals.includes(req.body?.mealPreference)
+      ? req.body.mealPreference
+      : 'No Preference';
+    const note = asString(req.body?.note).slice(0, 300);
+    const now = new Date().toISOString();
+
+    const guest: GuestDoc = {
+      id: makeId('gst'),
+      eventId: event.id,
+      ownerId: event.ownerId,
+      name,
+      email,
+      phone,
+      group,
+      rsvpStatus: 'Accept',
+      plusOnes,
+      mealPreference,
+      inviteToken: crypto.randomBytes(6).toString('hex'),
+      checkedIn: true,
+      checkedInAt: now,
+      note,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await cols.guests.insertOne({ ...guest });
+    broadcastToEvent(event.id, event.ownerId, 'guest:updated', { guest });
+    await recordActivity(
+      event.ownerId,
+      guest.name,
+      'Joined via Event QR',
+      `Checked in to ${event.name}${plusOnes > 0 ? ` (+${plusOnes})` : ''}`,
+      event.id
+    );
+
+    res.status(201).json({
+      ok: true,
+      guest: {
+        name: guest.name,
+        group: guest.group,
+        plusOnes: guest.plusOnes,
+        mealPreference: guest.mealPreference,
+        inviteToken: guest.inviteToken,
+        checkedIn: guest.checkedIn,
+        checkedInAt: guest.checkedInAt,
+      },
+    });
+  }));
+
+  app.get('/api/public/rsvp/:token', asyncRoute(async (req, res) => {
+    const token = asString(req.params.token);
+    if (!token) {
+      res.status(404).json({ error: 'Invitation link not found or expired.' });
+      return;
+    }
+    const cols = await getCollections();
+    const guest = await cols.guests.findOne({ inviteToken: token }, { projection: { _id: 0 } });
     if (!guest) {
       res.status(404).json({ error: 'Invitation link not found or expired.' });
       return;
     }
-    const event = db.events.find((e) => e.id === guest.eventId);
+    const event = await cols.events.findOne({ id: guest.eventId }, { projection: { _id: 0 } });
     if (!event) {
       res.status(404).json({ error: 'Event no longer available.' });
       return;
@@ -1445,16 +1738,21 @@ async function startServer() {
         checkedIn: guest.checkedIn,
       },
     });
-  });
+  }));
 
-  app.post('/api/public/rsvp/:token', (req, res) => {
-    const db = getDb();
-    const guest = db.guests.find((g) => g.inviteToken === req.params.token);
+  app.post('/api/public/rsvp/:token', asyncRoute(async (req, res) => {
+    const token = asString(req.params.token);
+    if (!token) {
+      res.status(404).json({ error: 'Invitation link not found.' });
+      return;
+    }
+    const cols = await getCollections();
+    const guest = await cols.guests.findOne({ inviteToken: token }, { projection: { _id: 0 } });
     if (!guest) {
       res.status(404).json({ error: 'Invitation link not found.' });
       return;
     }
-    const event = db.events.find((e) => e.id === guest.eventId);
+    const event = await cols.events.findOne({ id: guest.eventId }, { projection: { _id: 0 } });
     if (!event) {
       res.status(404).json({ error: 'Event not found.' });
       return;
@@ -1471,9 +1769,9 @@ async function startServer() {
     }
     if (typeof req.body?.note === 'string') guest.note = req.body.note.trim().slice(0, 300);
     guest.updatedAt = new Date().toISOString();
-    saveDb(db);
+    await cols.guests.replaceOne({ id: guest.id }, { ...guest });
     broadcastToEvent(event.id, event.ownerId, 'rsvp:received', { guest });
-    recordActivity(event.ownerId, guest.name, `RSVP: ${guest.rsvpStatus}`, `Responded for ${event.name}`, event.id);
+    await recordActivity(event.ownerId, guest.name, `RSVP: ${guest.rsvpStatus}`, `Responded for ${event.name}`, event.id);
     res.json({
       ok: true,
       guest: {
@@ -1484,15 +1782,16 @@ async function startServer() {
         inviteToken: guest.inviteToken,
       },
     });
-  });
+  }));
 
   // ============================================
   // REVIEWS & SENTIMENT ANALYSIS
   // ============================================
 
-  app.get('/api/public/feedback/:eventId', (req, res) => {
-    const db = getDb();
-    const event = db.events.find((e) => e.id === req.params.eventId);
+  app.get('/api/public/feedback/:eventId', asyncRoute(async (req, res) => {
+    const eventId = asString(req.params.eventId);
+    const { events } = await getCollections();
+    const event = await events.findOne({ id: eventId }, { projection: { _id: 0 } });
     if (!event) {
       res.status(404).json({ error: 'Event not found.' });
       return;
@@ -1500,11 +1799,12 @@ async function startServer() {
     res.json({
       event: { id: event.id, name: event.name, category: event.category, date: event.date, venue: event.venue },
     });
-  });
+  }));
 
-  app.post('/api/public/feedback/:eventId', (req, res) => {
-    const db = getDb();
-    const event = db.events.find((e) => e.id === req.params.eventId);
+  app.post('/api/public/feedback/:eventId', asyncRoute(async (req, res) => {
+    const eventId = asString(req.params.eventId);
+    const cols = await getCollections();
+    const event = await cols.events.findOne({ id: eventId }, { projection: { _id: 0 } });
     if (!event) {
       res.status(404).json({ error: 'Event not found.' });
       return;
@@ -1524,33 +1824,32 @@ async function startServer() {
       suggestion: asString(req.body?.suggestion).slice(0, 600),
       createdAt: new Date().toISOString(),
     };
-    db.reviews.unshift(review);
-    saveDb(db);
+    await cols.reviews.insertOne({ ...review });
     broadcastToEvent(event.id, event.ownerId, 'review:created', { review });
     res.status(201).json({ review });
-  });
+  }));
 
   app.post('/api/events/:eventId/reviews/analyze', requireAuth, async (req, res) => {
     try {
-      const event = findOwnedEvent(req.params.eventId, req.user!.sub, req.user!.role);
+      const event = await findOwnedEvent(req.params.eventId, req.user!.sub, req.user!.role);
       if (!event) {
         res.status(404).json({ error: 'Event not found.' });
         return;
       }
-      const db = getDb();
-      const reviews = db.reviews.filter((r) => r.eventId === event.id);
+      const cols = await getCollections();
+      const reviews = await cols.reviews
+        .find({ eventId: event.id }, { projection: { _id: 0 } })
+        .sort({ createdAt: -1 })
+        .toArray();
       if (reviews.length === 0) {
         res.status(400).json({ error: 'Add at least one guest review before running sentiment analysis.' });
         return;
       }
       const sentiment = await analyzeFeedbackSentiment(event.name, reviews);
-      const idx = db.sentiments.findIndex((s) => s.eventId === event.id);
-      if (idx >= 0) db.sentiments[idx] = sentiment;
-      else db.sentiments.push(sentiment);
-      saveDb(db);
+      await cols.sentiments.replaceOne({ eventId: event.id }, { ...sentiment }, { upsert: true });
       res.json({ sentiment });
     } catch (err) {
-      const status = err instanceof AiServiceError ? err.status : 500;
+      const status = isDatabaseUnavailableError(err) ? 503 : err instanceof AiServiceError ? err.status : 500;
       res.status(status).json({ error: err instanceof Error ? err.message : 'Sentiment analysis failed.' });
     }
   });
@@ -1559,24 +1858,29 @@ async function startServer() {
   // REPORTS
   // ============================================
 
-  app.get('/api/events/:eventId/report', requireAuth, (req, res) => {
-    const event = findOwnedEvent(req.params.eventId, req.user!.sub, req.user!.role);
+  app.get('/api/events/:eventId/report', requireAuth, asyncRoute(async (req, res) => {
+    const event = await findOwnedEvent(req.params.eventId, req.user!.sub, req.user!.role);
     if (!event) {
       res.status(404).json({ error: 'Event not found.' });
       return;
     }
-    const db = getDb();
-    const budget = db.budgets.find((b) => b.eventId === event.id)
+    const cols = await getCollections();
+    const projection = { _id: 0 };
+    const [budgetDoc, tasks, guests, reviews, sentiment] = await Promise.all([
+      cols.budgets.findOne({ eventId: event.id }, { projection }),
+      cols.tasks.find({ eventId: event.id }, { projection }).sort({ createdAt: -1 }).toArray(),
+      cols.guests.find({ eventId: event.id }, { projection }).sort({ createdAt: -1 }).toArray(),
+      cols.reviews.find({ eventId: event.id }, { projection }).sort({ createdAt: -1 }).toArray(),
+      cols.sentiments.findOne({ eventId: event.id }, { projection }),
+    ]);
+
+    const budget = budgetDoc
       ?? calculateBudgetPlan({
         eventId: event.id,
         category: event.category,
         totalBudget: event.budget,
         expectedGuests: event.expectedGuests,
       });
-    const tasks = db.tasks.filter((t) => t.eventId === event.id);
-    const guests = db.guests.filter((g) => g.eventId === event.id);
-    const reviews = db.reviews.filter((r) => r.eventId === event.id);
-    const sentiment = db.sentiments.find((s) => s.eventId === event.id) || null;
 
     const avgRating = reviews.length
       ? Math.round((reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length) * 10) / 10
@@ -1608,48 +1912,65 @@ async function startServer() {
       guests,
       guestMealCounts,
       reviews,
-      sentiment,
+      sentiment: sentiment || null,
     });
-  });
+  }));
 
   // ============================================
   // ADMIN CONSOLE
   // ============================================
 
-  app.get('/api/admin/overview', requireAuth, requireAdmin, (_req, res) => {
-    const db = getDb();
+  app.get('/api/admin/overview', requireAuth, requireAdmin, asyncRoute(async (_req, res) => {
+    const cols = await getCollections();
+    const projection = { _id: 0 };
+    const [users, events, totalTasks, totalGuests, totalReviews] = await Promise.all([
+      cols.users.find({}, { projection }).sort({ createdAt: -1 }).toArray(),
+      cols.events.find({}, { projection }).sort({ createdAt: -1 }).toArray(),
+      cols.tasks.countDocuments(),
+      cols.guests.countDocuments(),
+      cols.reviews.countDocuments(),
+    ]);
     res.json({
       stats: {
-        totalUsers: db.users.length,
-        activeOrganizers: db.users.filter((u) => !u.suspended).length,
-        totalEvents: db.events.length,
-        flaggedEvents: db.events.filter((e) => e.status === 'Flagged').length,
-        totalTasks: db.tasks.length,
-        totalGuests: db.guests.length,
-        totalReviews: db.reviews.length,
-        totalPlannedBudget: db.events.reduce((s, e) => s + e.budget, 0),
+        totalUsers: users.length,
+        activeOrganizers: users.filter((u) => !u.suspended).length,
+        totalEvents: events.length,
+        flaggedEvents: events.filter((e) => e.status === 'Flagged').length,
+        totalTasks,
+        totalGuests,
+        totalReviews,
+        totalPlannedBudget: events.reduce((s, e) => s + e.budget, 0),
       },
-      users: db.users.map(toSafeUser),
-      events: db.events,
+      users: users.map(toSafeUser),
+      events,
     });
-  });
+  }));
 
-  app.patch('/api/admin/users/:id', requireAuth, requireAdmin, (req, res) => {
-    const db = getDb();
-    const target = db.users.find((u) => u.id === req.params.id);
+  app.patch('/api/admin/users/:id', requireAuth, requireAdmin, asyncRoute(async (req, res) => {
+    const { users } = await getCollections();
+    const target = await users.findOne({ id: req.params.id }, { projection: { _id: 0 } });
     if (!target) {
       res.status(404).json({ error: 'User not found.' });
       return;
     }
-    if (typeof req.body?.suspended === 'boolean') target.suspended = req.body.suspended;
-    if (req.body?.role === 'organizer' || req.body?.role === 'admin') target.role = req.body.role;
-    saveDb(db);
+    const patch: Partial<UserDoc> = {};
+    if (typeof req.body?.suspended === 'boolean') {
+      target.suspended = req.body.suspended;
+      patch.suspended = target.suspended;
+    }
+    if (req.body?.role === 'organizer' || req.body?.role === 'admin') {
+      target.role = req.body.role;
+      patch.role = target.role;
+    }
+    if (Object.keys(patch).length > 0) {
+      await users.updateOne({ id: target.id }, { $set: patch });
+    }
     res.json({ user: toSafeUser(target) });
-  });
+  }));
 
-  app.patch('/api/admin/events/:id/moderate', requireAuth, requireAdmin, (req, res) => {
-    const db = getDb();
-    const event = db.events.find((e) => e.id === req.params.id);
+  app.patch('/api/admin/events/:id/moderate', requireAuth, requireAdmin, asyncRoute(async (req, res) => {
+    const { events } = await getCollections();
+    const event = await events.findOne({ id: req.params.id }, { projection: { _id: 0 } });
     if (!event) {
       res.status(404).json({ error: 'Event not found.' });
       return;
@@ -1659,9 +1980,18 @@ async function startServer() {
       event.moderationNote = req.body.moderationNote.trim().slice(0, 300);
     }
     event.updatedAt = new Date().toISOString();
-    saveDb(db);
+    await events.updateOne(
+      { id: event.id },
+      {
+        $set: {
+          status: event.status,
+          moderationNote: event.moderationNote,
+          updatedAt: event.updatedAt,
+        },
+      }
+    );
     res.json({ event });
-  });
+  }));
 
   // DreamSpace AI — Budget-Based Interactive Event Decor Studio
   app.use('/api/dreamspace', dreamspaceRouter);
@@ -1672,8 +2002,20 @@ async function startServer() {
   });
 
   // Error handler
-  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-    console.error('[server error]', err.message);
+  app.use((err: Error & { code?: number }, _req: Request, res: Response, _next: NextFunction) => {
+    if (isDatabaseUnavailableError(err)) {
+      res.status(503).json({ error: err.message });
+      return;
+    }
+    if (err?.code === 11000) {
+      res.status(409).json({ error: 'A record with that unique value already exists.' });
+      return;
+    }
+    const safeMsg = (err?.message || 'Unexpected server error').replace(
+      /mongodb(\+srv)?:\/\/[^\s"'`]+/gi,
+      '[MONGODB_URI]'
+    );
+    console.error('[server error]', safeMsg);
     res.status(500).json({ error: 'Unexpected server error occurred.' });
   });
 
@@ -1694,11 +2036,29 @@ async function startServer() {
     }
   }
 
+  // Attempt MongoDB connection immediately at startup (non-blocking for /api/health diagnostics)
+  try {
+    await connectDb();
+  } catch (err) {
+    console.warn('[db] Startup connection deferred:', err instanceof Error ? err.message : 'Unavailable');
+  }
+
   const server = http.createServer(app);
   initWebSocketServer(server);
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`ENE-Repeat server running on http://localhost:${PORT}`);
+  });
+
+  const shutdown = async () => {
+    await closeDb();
+    server.close(() => process.exit(0));
+  };
+  process.once('SIGINT', () => {
+    void shutdown();
+  });
+  process.once('SIGTERM', () => {
+    void shutdown();
   });
 }
 

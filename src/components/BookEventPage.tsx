@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { CINEMATIC_REEL_SCENES, EVENT_MEDIA } from '../lib/media';
 import type { EventCategory } from '../lib/types';
 import { CinematicReel } from './CinematicReel';
+import { BrandLogo } from './BrandLogo';
 import type { BookEventPreset } from './LandingPage';
 import { MediaImage } from './MediaImage';
 
@@ -84,12 +85,7 @@ export function BookEventPage({
             onClick={onBackHome}
             className="flex items-center gap-2.5 shrink-0 cursor-pointer text-left"
           >
-            <span
-              aria-hidden="true"
-              className="w-8 h-8 rounded-lg bg-[#941C50] border border-[#C59E5B]/60 text-[#FFFCF4] font-display font-bold text-base flex items-center justify-center shrink-0"
-            >
-              E
-            </span>
+            <BrandLogo className="w-8 h-8" variant="badge" />
             <span className="flex flex-col leading-none">
               <span className="font-display text-lg font-bold tracking-tight text-[#FFFFFF] whitespace-nowrap">
                 ENE-Repeat

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Camera,
-  CheckCircle2,
   Film,
   IndianRupee,
   Layers,
@@ -485,22 +484,6 @@ export function DreamSpaceStudio({
           </div>
         )}
       </div>
-
-      {/* Mode / capability notice */}
-      {capabilities && capabilities.hfConfigured ? (
-        <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-2.5 text-xs text-emerald-950">
-          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-700" />
-          <span>
-            <span className="font-bold">Hugging Face Image AI Connected:</span> {capabilities.paidMediaNote}
-          </span>
-        </div>
-      ) : (
-        capabilities && (
-          <div className="rounded-xl border border-[#C59E5B]/40 bg-[#C59E5B]/12 px-4 py-2.5 text-xs text-[#1A1614]">
-            <span className="font-bold">Image Setup:</span> {capabilities.paidMediaNote}
-          </div>
-        )
-      )}
 
       {/* Stage tabs */}
       {activeEvent && (

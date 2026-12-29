@@ -1,20 +1,54 @@
-import { useState } from 'react';
-import { Check, Clock, Loader2, Plus, Sparkles, Trash2, Wifi } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CalendarPlus, Check, Clock, Loader2, Plus, Sparkles, Trash2, Wifi } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import { formatShortDate } from '../../lib/format';
 import type { EventDoc, EventSchedulePlan, TaskDoc, TaskPriority, TaskStatus } from '../../lib/types';
 
 interface TasksSectionProps {
   event: EventDoc | null;
+  events?: EventDoc[];
   tasks: TaskDoc[];
   wsConnected: boolean;
   onTasksChange: (tasks: TaskDoc[]) => void;
   onEventUpdated?: (event: EventDoc) => void;
+  onSelectEvent?: (eventId: string) => void;
+  onOpenEvents?: () => void;
+  onLoadStarter?: () => void;
+  loadingStarter?: boolean;
 }
 
 const PHASES: TaskDoc['phase'][] = ['Pre-Event', 'Setup', 'Live Show', 'Wrap-Up'];
 
-export function TasksSection({ event, tasks, wsConnected, onTasksChange, onEventUpdated }: TasksSectionProps) {
+const STARTER_CHECKLIST: Array<{
+  id: string;
+  title: string;
+  phase: TaskDoc['phase'];
+  assignee: string;
+  priority: TaskPriority;
+}> = [
+  { id: 'tpl-1', title: 'Finalize guest count and venue capacity layout', phase: 'Pre-Event', assignee: 'Event Lead', priority: 'High' },
+  { id: 'tpl-2', title: 'Confirm catering menu tasting and dietary counts', phase: 'Pre-Event', assignee: 'F&B Lead', priority: 'High' },
+  { id: 'tpl-3', title: 'Share QR RSVP links and follow up on pending guests', phase: 'Pre-Event', assignee: 'Guest Desk', priority: 'Medium' },
+  { id: 'tpl-4', title: 'Install welcome arch, lighting truss, and focal stage backdrop', phase: 'Setup', assignee: 'Decor Team', priority: 'Critical' },
+  { id: 'tpl-5', title: 'Soundcheck wireless mics, backup cables, and offline playlists', phase: 'Setup', assignee: 'AV Lead', priority: 'High' },
+  { id: 'tpl-6', title: 'Staff registration desk and test QR check-in scanner', phase: 'Live Show', assignee: 'Hospitality', priority: 'High' },
+  { id: 'tpl-7', title: 'Cue host speeches, dining service, and highlight photo moments', phase: 'Live Show', assignee: 'Program Lead', priority: 'Medium' },
+  { id: 'tpl-8', title: 'Settle vendor balances and collect lost-and-found items', phase: 'Wrap-Up', assignee: 'Finance Lead', priority: 'Medium' },
+  { id: 'tpl-9', title: 'Send thank-you message and feedback link to attendees', phase: 'Wrap-Up', assignee: 'Guest Desk', priority: 'Low' },
+];
+
+export function TasksSection({
+  event,
+  events = [],
+  tasks,
+  wsConnected,
+  onTasksChange,
+  onEventUpdated,
+  onSelectEvent,
+  onOpenEvents,
+  onLoadStarter,
+  loadingStarter = false,
+}: TasksSectionProps) {
   const [title, setTitle] = useState('');
   const [phase, setPhase] = useState<TaskDoc['phase']>('Pre-Event');
   const [assignee, setAssignee] = useState('');
@@ -26,19 +60,13 @@ export function TasksSection({ event, tasks, wsConnected, onTasksChange, onEvent
   const [autoAddTasks, setAutoAddTasks] = useState(true);
   const [scheduleMsg, setScheduleMsg] = useState('');
   const [error, setError] = useState('');
+  const [previewDone, setPreviewDone] = useState<Record<string, boolean>>({});
 
-  if (!event) {
-    return (
-      <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-10 text-center">
-        <h2 className="font-display text-2xl font-semibold text-[#1A1614] mb-2">Schedule & Task Manager</h2>
-        <p className="text-sm text-[#1A1614]/70">Select an event to coordinate timelines and assign tasks.</p>
-      </div>
-    );
-  }
-
-  const completed = tasks.filter((t) => t.status === 'Completed').length;
-  const pct = tasks.length ? Math.round((completed / tasks.length) * 100) : 0;
-  const visible = filterPhase === 'All' ? tasks : tasks.filter((t) => t.phase === filterPhase);
+  useEffect(() => {
+    setDueDate(event?.date || '');
+    setScheduleMsg('');
+    setError('');
+  }, [event?.id, event?.date]);
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -108,9 +136,123 @@ export function TasksSection({ event, tasks, wsConnected, onTasksChange, onEvent
     }
   }
 
+  if (!event) {
+    const templateVisible =
+      filterPhase === 'All'
+        ? STARTER_CHECKLIST
+        : STARTER_CHECKLIST.filter((t) => t.phase === filterPhase);
+    const tplCompleted = STARTER_CHECKLIST.filter((t) => previewDone[t.id]).length;
+    const tplPct = Math.round((tplCompleted / STARTER_CHECKLIST.length) * 100);
+
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-medium text-[#941C50] mb-1">
+              Checklist Template Preview · {tplCompleted} of {STARTER_CHECKLIST.length} checked
+            </p>
+            <h1 className="font-display text-3xl font-semibold text-[#1A1614] tracking-tight">
+              Schedule & Task Manager
+            </h1>
+            <p className="text-sm text-[#1A1614]/70 mt-1">
+              Preview a proven four-phase event checklist below. Create or load an event to generate AI run-of-show timelines and sync live tasks with your team.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {onLoadStarter && events.length === 0 && (
+              <button
+                type="button"
+                onClick={onLoadStarter}
+                disabled={loadingStarter}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#FFFFFF] border border-[#1A1614]/20 text-[#1A1614] text-xs font-semibold hover:bg-[#FDF7E4] disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                {loadingStarter ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-[#941C50]" />}
+                Load Sample Events
+              </button>
+            )}
+            {onOpenEvents && (
+              <button
+                type="button"
+                onClick={onOpenEvents}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#1A1614] text-[#FFFCF4] text-xs font-semibold hover:bg-[#2E2724] transition-colors cursor-pointer"
+              >
+                <CalendarPlus className="w-4 h-4" />
+                Create Event
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Progress Bar */}
+        <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl p-5">
+          <div className="flex items-center justify-between text-xs mb-2">
+            <span className="font-medium text-[#1A1614]">Template Checklist Progress</span>
+            <span className="font-mono tabular-nums font-semibold text-[#1A1614]">{tplPct}%</span>
+          </div>
+          <div className="h-2.5 w-full rounded-full bg-[#FDF7E4] overflow-hidden">
+            <div className="h-full bg-[#941C50] transition-all duration-300" style={{ width: `${tplPct}%` }} />
+          </div>
+        </div>
+
+        {/* Phase Filter Tabs */}
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-[#FDF7E4] rounded-lg w-fit">
+          {(['All', ...PHASES] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setFilterPhase(tab)}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                filterPhase === tab ? 'bg-[#FFFFFF] text-[#1A1614] shadow-sm' : 'text-[#1A1614]/70 hover:text-[#1A1614]'
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+
+        {/* Interactive Starter Checklist */}
+        <div className="bg-[#FFFFFF] border border-[#1A1614]/10 rounded-xl divide-y divide-[#1A1614]/8">
+          {templateVisible.map((task) => {
+            const done = Boolean(previewDone[task.id]);
+            return (
+              <div key={task.id} className="p-4 flex items-center justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewDone((prev) => ({ ...prev, [task.id]: !done }))}
+                    className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 mt-0.5 cursor-pointer transition-colors ${
+                      done ? 'bg-[#941C50] border-[#941C50] text-white' : 'border-[#1A1614]/30 hover:border-[#1A1614]'
+                    }`}
+                    aria-label={done ? 'Mark incomplete' : 'Mark complete'}
+                  >
+                    {done && <Check className="w-3.5 h-3.5" />}
+                  </button>
+                  <div>
+                    <p className={`text-sm font-medium ${done ? 'line-through text-[#1A1614]/50' : 'text-[#1A1614]'}`}>
+                      {task.title}
+                    </p>
+                    <p className="text-xs text-[#1A1614]/60 mt-0.5">
+                      {task.phase} · {task.assignee} · {task.priority}
+                    </p>
+                  </div>
+                </div>
+                <span className="text-[11px] font-mono text-[#1A1614]/45 shrink-0">Template</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  const completed = tasks.filter((t) => t.status === 'Completed').length;
+  const pct = tasks.length ? Math.round((completed / tasks.length) * 100) : 0;
+  const visible = filterPhase === 'All' ? tasks : tasks.filter((t) => t.phase === filterPhase);
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-[#941C50] mb-1">
             {event.name} · {completed} of {tasks.length} completed
@@ -119,12 +261,28 @@ export function TasksSection({ event, tasks, wsConnected, onTasksChange, onEvent
             Schedule & Tasks
           </h1>
         </div>
-        {wsConnected && (
-          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#941C50]">
-            <Wifi className="w-3.5 h-3.5" />
-            Live WebSocket Sync Active
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {events.length > 0 && onSelectEvent && (
+            <select
+              aria-label="Select event for tasks"
+              value={event.id}
+              onChange={(e) => onSelectEvent(e.target.value)}
+              className="px-3 py-2 rounded-lg bg-[#FFFFFF] border border-[#1A1614]/15 text-xs font-medium text-[#1A1614] focus:outline-none focus:ring-2 focus:ring-[#941C50]/30"
+            >
+              {events.map((ev) => (
+                <option key={ev.id} value={ev.id}>
+                  {ev.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {wsConnected && (
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#941C50]">
+              <Wifi className="w-3.5 h-3.5" />
+              Live Sync Active
+            </div>
+          )}
+        </div>
       </div>
 
       {/* AI Detailed Run-of-Show Timeline & Task Generator */}

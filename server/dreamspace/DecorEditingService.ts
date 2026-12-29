@@ -1,11 +1,10 @@
 import { GoogleGenAI } from '@google/genai';
-import { getDb, saveDb } from '../db.ts';
+import { getCollections } from '../db.ts';
 import type {
   DreamspaceAreaKey,
   DreamspaceBudgetCategory,
   DreamspaceConceptDoc,
   DreamspaceEditArea,
-  DreamspaceEventDoc,
 } from '../types.ts';
 import { callGroqStructuredJson, isGroqConfigured } from '../groq.ts';
 import { BUDGET_CATEGORIES } from './BudgetCalculationService.ts';
@@ -139,12 +138,12 @@ export async function previewDecorEdit(
   userId: string,
   role: string
 ): Promise<EditProposal> {
-  const db = getDb();
-  const concept = db.dreamspaceConcepts.find((c) => c.conceptId === conceptId);
+  const { dreamspaceConcepts, dreamspaceEvents } = await getCollections();
+  const concept = await dreamspaceConcepts.findOne({ conceptId }, { projection: { _id: 0 } });
   if (!concept || (concept.ownerId !== userId && role !== 'admin')) {
     throw new Error('Concept not found.');
   }
-  const event = db.dreamspaceEvents.find((e) => e.id === concept.dreamspaceEventId);
+  const event = await dreamspaceEvents.findOne({ id: concept.dreamspaceEventId }, { projection: { _id: 0 } });
   if (!event) {
     throw new Error('Parent DreamSpace event not found.');
   }
@@ -311,9 +310,11 @@ export async function applyDecorEdit(params: {
     );
   }
 
-  const db = getDb();
-  const concept = db.dreamspaceConcepts.find((c) => c.conceptId === params.conceptId);
-  const event = concept ? db.dreamspaceEvents.find((e) => e.id === concept.dreamspaceEventId) : null;
+  const { dreamspaceConcepts, dreamspaceEvents } = await getCollections();
+  const concept = await dreamspaceConcepts.findOne({ conceptId: params.conceptId }, { projection: { _id: 0 } });
+  const event = concept
+    ? await dreamspaceEvents.findOne({ id: concept.dreamspaceEventId }, { projection: { _id: 0 } })
+    : null;
   if (!concept || !event) {
     throw new Error('Concept not found.');
   }
@@ -353,7 +354,18 @@ export async function applyDecorEdit(params: {
     section.estimatedCostINR = concept.estimatedCosts[category];
   }
   concept.updatedAt = new Date().toISOString();
-  saveDb(db);
+  await dreamspaceConcepts.updateOne(
+    { conceptId: concept.conceptId },
+    {
+      $set: {
+        estimatedCosts: concept.estimatedCosts,
+        budgetTotal: concept.budgetTotal,
+        remainingBudget: concept.remainingBudget,
+        decorationSections: concept.decorationSections,
+        updatedAt: concept.updatedAt,
+      },
+    }
+  );
 
   let imageUpdated = false;
   let imageError: string | undefined;
@@ -369,9 +381,14 @@ export async function applyDecorEdit(params: {
   }
 
   // Re-read updated concept after possible image save
-  const freshDb = getDb();
-  const freshConcept = freshDb.dreamspaceConcepts.find((c) => c.conceptId === concept.conceptId)!;
-  const savedVersion = saveNewVersion(freshConcept, {
+  const freshConcept = await dreamspaceConcepts.findOne(
+    { conceptId: concept.conceptId },
+    { projection: { _id: 0 } }
+  );
+  if (!freshConcept) {
+    throw new Error('Concept not found after update.');
+  }
+  const savedVersion = await saveNewVersion(freshConcept, {
     label: `Edited ${params.area}`,
     instruction: params.instruction,
     editedArea: params.area,
@@ -381,7 +398,10 @@ export async function applyDecorEdit(params: {
   // Update affected video notice so user knows storyboard/video scenes may need refresh
   if (freshConcept.video.status === 'ready') {
     freshConcept.video.notice = `Area "${params.area}" was edited after video generation (affects scenes ${proposal.affectedVideoScenes.join(', ')}). Re-run Walkthrough Video to refresh.`;
-    saveDb(freshDb);
+    await dreamspaceConcepts.updateOne(
+      { conceptId: freshConcept.conceptId },
+      { $set: { 'video.notice': freshConcept.video.notice } }
+    );
   }
 
   return {

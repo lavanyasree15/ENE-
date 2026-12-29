@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { BrandLogo } from './BrandLogo';
 import {
   CalendarDays,
   CheckSquare,
@@ -89,7 +90,7 @@ export function WorkspaceShell({
   token,
   presetCategory,
   onClearPresetCategory,
-  onOpenPreview,
+  onOpenPreview: _onOpenPreview,
   onUserUpdated,
   onLogout,
 }: WorkspaceShellProps) {
@@ -266,12 +267,7 @@ export function WorkspaceShell({
     <div className="flex flex-col h-full bg-[#FFFFFF] text-[#1A1614] border-r border-[#1A1614]/10">
       <div className="px-4 py-3.5 flex items-center justify-between border-b border-[#1A1614]/10 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span
-            aria-hidden="true"
-            className="w-8 h-8 rounded-lg bg-[#941C50] border border-[#C59E5B]/60 text-[#FFFCF4] font-display font-bold text-base flex items-center justify-center shrink-0"
-          >
-            E
-          </span>
+          <BrandLogo className="w-8 h-8" variant="badge" />
           <div className="flex flex-col leading-none min-w-0">
             <span className="font-display text-lg font-bold tracking-tight text-[#1A1614] whitespace-nowrap">
               ENE-Repeat
@@ -497,11 +493,21 @@ export function WorkspaceShell({
           {section === 'budget' && (
             <BudgetSection
               event={selectedEvent}
+              events={events}
               initialBudget={eventBudget}
               onBudgetSaved={(budget) => {
                 setEventBudget(budget);
                 refreshDashboard();
               }}
+              onSelectEvent={(id) => setSelectedEventId(id)}
+              onEventCreated={async (createdEvent, budget) => {
+                setEventBudget(budget);
+                await refreshDashboard();
+                setSelectedEventId(createdEvent.id);
+              }}
+              onOpenEvents={() => setSection('events')}
+              onLoadStarter={handleLoadStarter}
+              loadingStarter={loadingStarter}
             />
           )}
           {section === 'voice' && (
@@ -526,10 +532,20 @@ export function WorkspaceShell({
             />
           )}
           {section === 'simulator' && <SimulatorSection event={selectedEvent} />}
-          {section === 'emergency' && <EmergencySection event={selectedEvent} />}
+          {section === 'emergency' && (
+            <EmergencySection
+              event={selectedEvent}
+              events={events}
+              onSelectEvent={(id) => setSelectedEventId(id)}
+              onOpenEvents={() => setSection('events')}
+              onLoadStarter={handleLoadStarter}
+              loadingStarter={loadingStarter}
+            />
+          )}
           {section === 'tasks' && (
             <TasksSection
               event={selectedEvent}
+              events={events}
               tasks={tasks}
               wsConnected={wsConnected}
               onTasksChange={(next) => {
@@ -543,28 +559,58 @@ export function WorkspaceShell({
                     : prev
                 );
               }}
+              onSelectEvent={(id) => setSelectedEventId(id)}
+              onOpenEvents={() => setSection('events')}
+              onLoadStarter={handleLoadStarter}
+              loadingStarter={loadingStarter}
             />
           )}
           {section === 'guests' && (
             <GuestsSection
               event={selectedEvent}
+              events={events}
               guests={guests}
               onGuestsChange={(next) => {
                 setGuests(next);
                 refreshDashboard();
               }}
+              onEventUpdated={(updated) => {
+                setDashboard((prev) =>
+                  prev
+                    ? { ...prev, events: prev.events.map((e) => (e.id === updated.id ? updated : e)) }
+                    : prev
+                );
+              }}
+              onSelectEvent={(id) => setSelectedEventId(id)}
+              onOpenEvents={() => setSection('events')}
+              onLoadStarter={handleLoadStarter}
+              loadingStarter={loadingStarter}
             />
           )}
           {section === 'reviews' && (
             <ReviewsSection
               event={selectedEvent}
+              events={events}
               reviews={reviews}
               sentiment={sentiment}
               onReviewsChange={setReviews}
               onSentimentChange={setSentiment}
+              onSelectEvent={(id) => setSelectedEventId(id)}
+              onOpenEvents={() => setSection('events')}
+              onLoadStarter={handleLoadStarter}
+              loadingStarter={loadingStarter}
             />
           )}
-          {section === 'reports' && <ReportsSection event={selectedEvent} />}
+          {section === 'reports' && (
+            <ReportsSection
+              event={selectedEvent}
+              events={events}
+              onSelectEvent={(id) => setSelectedEventId(id)}
+              onOpenEvents={() => setSection('events')}
+              onLoadStarter={handleLoadStarter}
+              loadingStarter={loadingStarter}
+            />
+          )}
           {section === 'profile' && (
             <ProfileSection user={user} onUserUpdated={onUserUpdated} onLogout={onLogout} />
           )}

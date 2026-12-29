@@ -270,3 +270,4 @@ export async function callGroqStructuredJson<T>(
     `Groq AI error: ${lastError} (No accessible chat model found on this GROQ_API_KEY. Verify model access in Groq Console.)`
   );
 }
+

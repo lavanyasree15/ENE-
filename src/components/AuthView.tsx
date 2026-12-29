@@ -4,6 +4,7 @@ import { apiRequest, setSessionToken } from '../lib/api';
 import { EVENT_MEDIA } from '../lib/media';
 import type { EventCategory, SafeUser } from '../lib/types';
 import { MediaImage } from './MediaImage';
+import { BrandLogo } from './BrandLogo';
 
 interface AuthViewProps {
   initialMode: 'login' | 'register';
@@ -99,10 +100,15 @@ export function AuthView({ initialMode, presetCategory, onBack, onAuthenticated 
         </div>
 
         <div className="relative z-10">
-          <p className="font-display text-3xl font-semibold leading-tight mb-3">
-            ENE-Repeat
-          </p>
-          <p className="text-sm text-[#E6C792] mb-4">Event N Experiences</p>
+          <div className="flex items-center gap-3 mb-3">
+            <BrandLogo className="w-10 h-10" variant="badge" />
+            <div>
+              <p className="font-display text-3xl font-semibold leading-tight">
+                ENE-Repeat
+              </p>
+              <p className="text-sm text-[#E6C792]">Event N Experiences</p>
+            </div>
+          </div>
           <p className="text-sm text-[#FFFCF4]/80 leading-relaxed max-w-sm">
             Organize weddings, college fests, birthdays, farewells, and summits with structured AI planning,
             real-time task tracking, and shareable RSVP passes.
@@ -122,13 +128,16 @@ export function AuthView({ initialMode, presetCategory, onBack, onAuthenticated 
             Home
           </button>
 
-          <div className="lg:hidden mb-6">
-            <p className="font-display text-2xl font-bold tracking-tight text-[#1A1614] leading-none">
-              ENE-Repeat
-            </p>
-            <p className="text-[11px] font-medium text-[#941C50] mt-1">
-              Event N Experiences
-            </p>
+          <div className="lg:hidden mb-6 flex items-center gap-2.5">
+            <BrandLogo className="w-9 h-9" variant="badge" />
+            <div>
+              <p className="font-display text-2xl font-bold tracking-tight text-[#1A1614] leading-none">
+                ENE-Repeat
+              </p>
+              <p className="text-[11px] font-medium text-[#941C50] mt-1">
+                Event N Experiences
+              </p>
+            </div>
           </div>
 
           <h1 className="font-display text-3xl font-semibold text-[#1A1614] mb-2">

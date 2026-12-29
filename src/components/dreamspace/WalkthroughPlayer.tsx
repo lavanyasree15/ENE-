@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AlertCircle,
   Download,
   Film,
   Maximize2,
@@ -29,7 +28,7 @@ export function WalkthroughPlayer({
   event,
   concepts,
   activeConcept,
-  hfConfigured = false,
+  hfConfigured: _hfConfigured = false,
   generatingVideoForId,
   generatingComparison,
   onGenerateConceptVideo,
@@ -172,26 +171,6 @@ export function WalkthroughPlayer({
           </button>
         </div>
       </div>
-
-      {/* Single calm honesty notice when NOT live AI MP4 */}
-      {((mode === 'concept' && !isLiveConceptVideo) || (mode === 'comparison' && !isLiveComparisonVideo)) && (() => {
-        const rawNotice = mode === 'concept' ? selected.video.notice : event.comparisonVideo?.notice;
-        const cleanNotice =
-          rawNotice && !/401\/403|rejected|GEMINI_API_KEY/i.test(rawNotice)
-            ? rawNotice
-            : hfConfigured
-            ? 'Press "Play Animated Walkthrough" to step through your custom Hugging Face decor scenes. MP4 video export requires a paid Gemini video key.'
-            : 'Press "Play Animated Walkthrough" to step through the 7-scene storyboard preview. MP4 video export requires a paid Gemini video key.';
-        return (
-          <div className="flex items-start gap-2.5 rounded-xl border border-[#C59E5B]/45 bg-[#C59E5B]/10 px-4 py-2.5 text-xs text-[#1A1614]">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#9E7434]" />
-            <div>
-              <span className="font-bold">Animated Storyboard Preview (Not an AI-Generated MP4).</span>{' '}
-              <span>{cleanNotice}</span>
-            </div>
-          </div>
-        );
-      })()}
 
       {/* Player Canvas */}
       <div className="rounded-2xl overflow-hidden bg-[#1A1614] border border-[#1A1614]/20 shadow-md">

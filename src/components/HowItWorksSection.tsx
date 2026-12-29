@@ -24,7 +24,7 @@ const STEPS = [
   },
   {
     number: 3,
-    title: 'Confirm and book',
+    title: 'Confirm',
     description: 'Lock your package, customize add-ons, share QR RSVP links, and manage live tasks.',
     image: '/src/assets/images/hiw_step3_calendar_confirm_1798032384832.jpg',
     overlayText: '',
@@ -49,7 +49,7 @@ function GoldFlourish({ flip = false }: { flip?: boolean }) {
   );
 }
 
-export function HowItWorksSection({ onStartPlanning, onOpenAuth }: HowItWorksSectionProps) {
+export function HowItWorksSection({ onStartPlanning, onOpenAuth: _onOpenAuth }: HowItWorksSectionProps) {
   const [activeStep, setActiveStep] = useState<1 | 2 | 3>(1);
   const current = STEPS.find((s) => s.number === activeStep) ?? STEPS[0];
 

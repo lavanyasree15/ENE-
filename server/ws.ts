@@ -1,7 +1,7 @@
 import type { Server } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { verifyToken } from './auth.ts';
-import { getDb } from './db.ts';
+import { getCollections } from './db.ts';
 
 interface ClientMeta {
   ws: WebSocket;
@@ -20,7 +20,7 @@ export function initWebSocketServer(server: Server) {
     const meta: ClientMeta = { ws };
     clients.push(meta);
 
-    ws.on('message', (raw) => {
+    ws.on('message', async (raw) => {
       try {
         const msg = JSON.parse(raw.toString()) as {
           type?: string;
@@ -40,8 +40,11 @@ export function initWebSocketServer(server: Server) {
         } else if (msg.type === 'subscribe') {
           if (!meta.userId) return;
           if (msg.eventId && typeof msg.eventId === 'string') {
-            const db = getDb();
-            const event = db.events.find((e) => e.id === msg.eventId);
+            const { events } = await getCollections();
+            const event = await events.findOne(
+              { id: msg.eventId },
+              { projection: { _id: 0, ownerId: 1 } }
+            );
             if (event && (event.ownerId === meta.userId || meta.role === 'admin')) {
               meta.eventId = msg.eventId;
               broadcastPresence(msg.eventId);
@@ -53,7 +56,7 @@ export function initWebSocketServer(server: Server) {
           ws.send(JSON.stringify({ type: 'pong' }));
         }
       } catch {
-        // Ignore malformed packets
+        // Ignore malformed packets or transient DB errors
       }
     });
 

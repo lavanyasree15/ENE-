@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { Router, type Request, type Response } from 'express';
 import { requireAuth } from '../auth.ts';
-import { getDb, recordActivity, saveDb } from '../db.ts';
+import { getCollections, isDatabaseUnavailableError, recordActivity } from '../db.ts';
 import { getGroqModel, isGroqConfigured } from '../groq.ts';
 import type { DreamspaceEditArea, DreamspaceEventType, DreamspaceVenueType } from '../types.ts';
 import { calculateDecorBudgetPlan } from './BudgetCalculationService.ts';
@@ -90,16 +90,22 @@ dreamspaceRouter.get('/media/:eventId/:filename', (req: Request, res: Response) 
 });
 
 // List user's DreamSpace events
-dreamspaceRouter.get('/events', requireAuth, (req: Request, res: Response) => {
-  const events = listDreamspaceEventsForUser(req.user!.sub, req.user!.role);
-  res.json({ events });
+dreamspaceRouter.get('/events', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const events = await listDreamspaceEventsForUser(req.user!.sub, req.user!.role);
+    res.json({ events });
+  } catch (err) {
+    res.status(isDatabaseUnavailableError(err) ? 503 : 500).json({
+      error: err instanceof Error ? err.message : 'Unable to load DreamSpace events.',
+    });
+  }
 });
 
 // Create DreamSpace event & calculate backend budget plan
-dreamspaceRouter.post('/events', requireAuth, (req: Request, res: Response) => {
+dreamspaceRouter.post('/events', requireAuth, async (req: Request, res: Response) => {
   try {
-    const event = createDreamspaceEvent(req.user!.sub, (req.body || {}) as Record<string, unknown>);
-    recordActivity(
+    const event = await createDreamspaceEvent(req.user!.sub, (req.body || {}) as Record<string, unknown>);
+    await recordActivity(
       req.user!.sub,
       req.user!.name,
       'Created DreamSpace Project',
@@ -108,7 +114,9 @@ dreamspaceRouter.post('/events', requireAuth, (req: Request, res: Response) => {
     );
     res.status(201).json({ event, budgetPlan: event.budgetPlan });
   } catch (err) {
-    res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to create DreamSpace project.' });
+    res.status(isDatabaseUnavailableError(err) ? 503 : 400).json({
+      error: err instanceof Error ? err.message : 'Unable to create DreamSpace project.',
+    });
   }
 });
 
@@ -141,18 +149,24 @@ dreamspaceRouter.post('/budget-preview', requireAuth, (req: Request, res: Respon
 });
 
 // Get single DreamSpace event
-dreamspaceRouter.get('/events/:eventId', requireAuth, (req: Request, res: Response) => {
-  const event = findOwnedDreamspaceEvent(req.params.eventId, req.user!.sub, req.user!.role);
-  if (!event) {
-    res.status(404).json({ error: 'DreamSpace event not found.' });
-    return;
+dreamspaceRouter.get('/events/:eventId', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const event = await findOwnedDreamspaceEvent(req.params.eventId, req.user!.sub, req.user!.role);
+    if (!event) {
+      res.status(404).json({ error: 'DreamSpace event not found.' });
+      return;
+    }
+    const concepts = await listConceptsForEvent(event.id, req.user!.sub, req.user!.role);
+    res.json({ event: hydrateEventUrls(event), concepts });
+  } catch (err) {
+    res.status(isDatabaseUnavailableError(err) ? 503 : 500).json({
+      error: err instanceof Error ? err.message : 'Unable to load DreamSpace event.',
+    });
   }
-  const concepts = listConceptsForEvent(event.id, req.user!.sub, req.user!.role);
-  res.json({ event: hydrateEventUrls(event), concepts });
 });
 
 // Upload multiple venue reference photographs
-dreamspaceRouter.post('/events/:eventId/venue-images', requireAuth, (req: Request, res: Response) => {
+dreamspaceRouter.post('/events/:eventId/venue-images', requireAuth, async (req: Request, res: Response) => {
   try {
     const rawImages = Array.isArray(req.body?.images) ? req.body.images : [];
     if (rawImages.length === 0) {
@@ -171,33 +185,37 @@ dreamspaceRouter.post('/events/:eventId/venue-images', requireAuth, (req: Reques
       res.status(400).json({ error: 'No valid image payloads received.' });
       return;
     }
-    const event = addVenueImages(req.params.eventId, req.user!.sub, req.user!.role, uploads);
+    const event = await addVenueImages(req.params.eventId, req.user!.sub, req.user!.role, uploads);
     res.status(201).json({ event, venueImages: event.venueImages });
   } catch (err) {
-    res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to upload venue images.' });
+    res.status(isDatabaseUnavailableError(err) ? 503 : 400).json({
+      error: err instanceof Error ? err.message : 'Unable to upload venue images.',
+    });
   }
 });
 
 // Delete a venue photo
-dreamspaceRouter.delete('/events/:eventId/venue-images/:imageId', requireAuth, (req: Request, res: Response) => {
+dreamspaceRouter.delete('/events/:eventId/venue-images/:imageId', requireAuth, async (req: Request, res: Response) => {
   try {
-    const event = removeVenueImage(req.params.eventId, req.params.imageId, req.user!.sub, req.user!.role);
+    const event = await removeVenueImage(req.params.eventId, req.params.imageId, req.user!.sub, req.user!.role);
     res.json({ event, venueImages: event.venueImages });
   } catch (err) {
-    res.status(404).json({ error: err instanceof Error ? err.message : 'Venue image not found.' });
+    res.status(isDatabaseUnavailableError(err) ? 503 : 404).json({
+      error: err instanceof Error ? err.message : 'Venue image not found.',
+    });
   }
 });
 
 // Generate exactly 3 distinct decor concepts strictly respecting budget
 dreamspaceRouter.post('/events/:eventId/generate-concepts', requireAuth, async (req: Request, res: Response) => {
   try {
-    const event = findOwnedDreamspaceEvent(req.params.eventId, req.user!.sub, req.user!.role);
+    const event = await findOwnedDreamspaceEvent(req.params.eventId, req.user!.sub, req.user!.role);
     if (!event) {
       res.status(404).json({ error: 'DreamSpace event not found.' });
       return;
     }
     const result = await generateThreeDecorConcepts(event);
-    recordActivity(
+    await recordActivity(
       req.user!.sub,
       req.user!.name,
       'Generated 3 DreamSpace Concepts',
@@ -206,47 +224,57 @@ dreamspaceRouter.post('/events/:eventId/generate-concepts', requireAuth, async (
     );
     res.status(201).json(result);
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to generate decor concepts.' });
+    res.status(isDatabaseUnavailableError(err) ? 503 : 500).json({
+      error: err instanceof Error ? err.message : 'Failed to generate decor concepts.',
+    });
   }
 });
 
 // Get concepts for event
-dreamspaceRouter.get('/events/:eventId/concepts', requireAuth, (req: Request, res: Response) => {
+dreamspaceRouter.get('/events/:eventId/concepts', requireAuth, async (req: Request, res: Response) => {
   try {
-    const concepts = listConceptsForEvent(req.params.eventId, req.user!.sub, req.user!.role);
+    const concepts = await listConceptsForEvent(req.params.eventId, req.user!.sub, req.user!.role);
     res.json({ concepts });
   } catch (err) {
-    res.status(404).json({ error: err instanceof Error ? err.message : 'DreamSpace event not found.' });
+    res.status(isDatabaseUnavailableError(err) ? 503 : 404).json({
+      error: err instanceof Error ? err.message : 'DreamSpace event not found.',
+    });
   }
 });
 
 // Generate 5 consistent area visualizations for a concept (async job)
-dreamspaceRouter.post('/concepts/:conceptId/generate-images', requireAuth, (req: Request, res: Response) => {
+dreamspaceRouter.post('/concepts/:conceptId/generate-images', requireAuth, async (req: Request, res: Response) => {
   try {
-    const job = startConceptImagesJob(req.params.conceptId, req.user!.sub, req.user!.role);
+    const job = await startConceptImagesJob(req.params.conceptId, req.user!.sub, req.user!.role);
     res.status(202).json({ jobId: job.id, job });
   } catch (err) {
-    res.status(404).json({ error: err instanceof Error ? err.message : 'Concept not found.' });
+    res.status(isDatabaseUnavailableError(err) ? 503 : 404).json({
+      error: err instanceof Error ? err.message : 'Concept not found.',
+    });
   }
 });
 
 // Generate individual cinematic walkthrough video for a concept (async job)
-dreamspaceRouter.post('/concepts/:conceptId/generate-video', requireAuth, (req: Request, res: Response) => {
+dreamspaceRouter.post('/concepts/:conceptId/generate-video', requireAuth, async (req: Request, res: Response) => {
   try {
-    const job = startConceptVideoJob(req.params.conceptId, req.user!.sub, req.user!.role);
+    const job = await startConceptVideoJob(req.params.conceptId, req.user!.sub, req.user!.role);
     res.status(202).json({ jobId: job.id, job });
   } catch (err) {
-    res.status(404).json({ error: err instanceof Error ? err.message : 'Concept not found.' });
+    res.status(isDatabaseUnavailableError(err) ? 503 : 404).json({
+      error: err instanceof Error ? err.message : 'Concept not found.',
+    });
   }
 });
 
 // Generate 3-concept comparison walkthrough video (async job)
-dreamspaceRouter.post('/events/:eventId/comparison-video', requireAuth, (req: Request, res: Response) => {
+dreamspaceRouter.post('/events/:eventId/comparison-video', requireAuth, async (req: Request, res: Response) => {
   try {
-    const job = startComparisonVideoJob(req.params.eventId, req.user!.sub, req.user!.role);
+    const job = await startComparisonVideoJob(req.params.eventId, req.user!.sub, req.user!.role);
     res.status(202).json({ jobId: job.id, job });
   } catch (err) {
-    res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to start comparison walkthrough.' });
+    res.status(isDatabaseUnavailableError(err) ? 503 : 400).json({
+      error: err instanceof Error ? err.message : 'Unable to start comparison walkthrough.',
+    });
   }
 });
 
@@ -284,7 +312,7 @@ dreamspaceRouter.post('/concepts/:conceptId/edit', requireAuth, async (req: Requ
     });
     res.json(result);
   } catch (err) {
-    const status = (err as { status?: number })?.status || 400;
+    const status = isDatabaseUnavailableError(err) ? 503 : (err as { status?: number })?.status || 400;
     const proposal = (err as { proposal?: unknown })?.proposal;
     res.status(status).json({
       error: err instanceof Error ? err.message : 'Unable to apply decoration edit.',
@@ -294,19 +322,21 @@ dreamspaceRouter.post('/concepts/:conceptId/edit', requireAuth, async (req: Requ
 });
 
 // Design version history
-dreamspaceRouter.get('/concepts/:conceptId/versions', requireAuth, (req: Request, res: Response) => {
+dreamspaceRouter.get('/concepts/:conceptId/versions', requireAuth, async (req: Request, res: Response) => {
   try {
-    const result = listVersionsForConcept(req.params.conceptId, req.user!.sub, req.user!.role);
+    const result = await listVersionsForConcept(req.params.conceptId, req.user!.sub, req.user!.role);
     res.json(result);
   } catch (err) {
-    res.status(404).json({ error: err instanceof Error ? err.message : 'Concept not found.' });
+    res.status(isDatabaseUnavailableError(err) ? 503 : 404).json({
+      error: err instanceof Error ? err.message : 'Concept not found.',
+    });
   }
 });
 
 // Restore / Undo / Redo to a specific version
-dreamspaceRouter.post('/concepts/:conceptId/versions/:versionId/restore', requireAuth, (req: Request, res: Response) => {
+dreamspaceRouter.post('/concepts/:conceptId/versions/:versionId/restore', requireAuth, async (req: Request, res: Response) => {
   try {
-    const result = restoreConceptVersion(
+    const result = await restoreConceptVersion(
       req.params.conceptId,
       req.params.versionId,
       req.user!.sub,
@@ -314,45 +344,66 @@ dreamspaceRouter.post('/concepts/:conceptId/versions/:versionId/restore', requir
     );
     res.json(result);
   } catch (err) {
-    res.status(404).json({ error: err instanceof Error ? err.message : 'Version not found.' });
+    res.status(isDatabaseUnavailableError(err) ? 503 : 404).json({
+      error: err instanceof Error ? err.message : 'Version not found.',
+    });
   }
 });
 
 // Mark concept as favourite / selected
-dreamspaceRouter.post('/concepts/:conceptId/select', requireAuth, (req: Request, res: Response) => {
+dreamspaceRouter.post('/concepts/:conceptId/select', requireAuth, async (req: Request, res: Response) => {
   try {
-    const concept = selectConcept(req.params.conceptId, req.user!.sub, req.user!.role);
+    const concept = await selectConcept(req.params.conceptId, req.user!.sub, req.user!.role);
     res.json({ concept });
   } catch (err) {
-    res.status(404).json({ error: err instanceof Error ? err.message : 'Concept not found.' });
+    res.status(isDatabaseUnavailableError(err) ? 503 : 404).json({
+      error: err instanceof Error ? err.message : 'Concept not found.',
+    });
   }
 });
 
 // Poll background job progress
-dreamspaceRouter.get('/jobs/:jobId', requireAuth, (req: Request, res: Response) => {
-  const job = getJobForUser(req.params.jobId, req.user!.sub, req.user!.role);
-  if (!job) {
-    res.status(404).json({ error: 'Job not found.' });
-    return;
+dreamspaceRouter.get('/jobs/:jobId', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const job = await getJobForUser(req.params.jobId, req.user!.sub, req.user!.role);
+    if (!job) {
+      res.status(404).json({ error: 'Job not found.' });
+      return;
+    }
+    res.json({ job });
+  } catch (err) {
+    res.status(isDatabaseUnavailableError(err) ? 503 : 500).json({
+      error: err instanceof Error ? err.message : 'Unable to check job status.',
+    });
   }
-  res.json({ job });
 });
 
 // Optional delete DreamSpace event
-dreamspaceRouter.delete('/events/:eventId', requireAuth, (req: Request, res: Response) => {
-  const event = findOwnedDreamspaceEvent(req.params.eventId, req.user!.sub, req.user!.role);
-  if (!event) {
-    res.status(404).json({ error: 'DreamSpace event not found.' });
-    return;
+dreamspaceRouter.delete('/events/:eventId', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const event = await findOwnedDreamspaceEvent(req.params.eventId, req.user!.sub, req.user!.role);
+    if (!event) {
+      res.status(404).json({ error: 'DreamSpace event not found.' });
+      return;
+    }
+    const cols = await getCollections();
+    const concepts = await cols.dreamspaceConcepts
+      .find({ dreamspaceEventId: event.id }, { projection: { _id: 0, conceptId: 1 } })
+      .toArray();
+    const conceptIds = concepts.map((c) => c.conceptId);
+
+    await Promise.all([
+      cols.dreamspaceEvents.deleteOne({ id: event.id }),
+      cols.dreamspaceConcepts.deleteMany({ dreamspaceEventId: event.id }),
+      conceptIds.length > 0
+        ? cols.dreamspaceVersions.deleteMany({ conceptId: { $in: conceptIds } })
+        : Promise.resolve(),
+      cols.dreamspaceJobs.deleteMany({ dreamspaceEventId: event.id }),
+    ]);
+    res.json({ deleted: true, id: event.id });
+  } catch (err) {
+    res.status(isDatabaseUnavailableError(err) ? 503 : 500).json({
+      error: err instanceof Error ? err.message : 'Unable to delete DreamSpace event.',
+    });
   }
-  const db = getDb();
-  const conceptIds = new Set(
-    db.dreamspaceConcepts.filter((c) => c.dreamspaceEventId === event.id).map((c) => c.conceptId)
-  );
-  db.dreamspaceEvents = db.dreamspaceEvents.filter((e) => e.id !== event.id);
-  db.dreamspaceConcepts = db.dreamspaceConcepts.filter((c) => c.dreamspaceEventId !== event.id);
-  db.dreamspaceVersions = db.dreamspaceVersions.filter((v) => !conceptIds.has(v.conceptId));
-  db.dreamspaceJobs = db.dreamspaceJobs.filter((j) => j.dreamspaceEventId !== event.id);
-  saveDb(db);
-  res.json({ deleted: true, id: event.id });
 });

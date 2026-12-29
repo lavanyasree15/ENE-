@@ -211,6 +211,7 @@ export interface EventDoc {
   resourcePlan?: ResourceVendorPlan;
   entertainmentPlan?: GamesEntertainmentPlan;
   speechesPlan?: SpeechesAnnouncementsPlan;
+  entryMode?: 'open' | 'invite_only';
   moderationNote?: string;
   createdAt: string;
   updatedAt: string;

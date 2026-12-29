@@ -1,12 +1,11 @@
 import { GoogleGenAI } from '@google/genai';
-import { getDb, makeId, saveDb } from '../db.ts';
+import { getCollections, makeId } from '../db.ts';
 import type {
   DreamspaceAreaKey,
   DreamspaceBudgetCategory,
   DreamspaceColorSwatch,
   DreamspaceConceptDoc,
   DreamspaceEventDoc,
-  DreamspaceImageAsset,
   DreamspaceSectionDetail,
   DreamspaceStoryboardScene,
 } from '../types.ts';
@@ -21,14 +20,6 @@ import { hydrateConceptUrls } from './EventDetailsService.ts';
 import { AREA_ORDER, buildInitialPreviewImages } from './ImageGenerationService.ts';
 
 const TEXT_MODEL = 'gemini-helium';
-
-const AREA_LABELS: Record<DreamspaceAreaKey, string> = {
-  stage: 'Main Stage / Mandap',
-  entrance: 'Entrance Welcome',
-  seating: 'Guest Seating',
-  dining: 'Dining & Buffet',
-  lighting_overall: 'Lighting & Overall Ambience',
-};
 
 function getAiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -861,23 +852,31 @@ export async function generateThreeDecorConcepts(
   }
 
   // Persist replacing previous concepts for this DreamSpace event
-  const db = getDb();
-  const prevConceptIds = new Set(
-    db.dreamspaceConcepts.filter((c) => c.dreamspaceEventId === event.id).map((c) => c.conceptId)
-  );
-  db.dreamspaceConcepts = db.dreamspaceConcepts.filter((c) => c.dreamspaceEventId !== event.id);
-  db.dreamspaceVersions = db.dreamspaceVersions.filter((v) => !prevConceptIds.has(v.conceptId));
-  db.dreamspaceConcepts.unshift(...created);
-
-  const storedEvent = db.dreamspaceEvents.find((e) => e.id === event.id);
-  if (storedEvent) {
-    storedEvent.selectedConceptId = created[0]?.conceptId;
-    storedEvent.updatedAt = new Date().toISOString();
+  const { dreamspaceConcepts, dreamspaceVersions, dreamspaceEvents } = await getCollections();
+  const prevConcepts = await dreamspaceConcepts
+    .find({ dreamspaceEventId: event.id }, { projection: { _id: 0, conceptId: 1 } })
+    .toArray();
+  const prevConceptIds = prevConcepts.map((c) => c.conceptId);
+  await dreamspaceConcepts.deleteMany({ dreamspaceEventId: event.id });
+  if (prevConceptIds.length > 0) {
+    await dreamspaceVersions.deleteMany({ conceptId: { $in: prevConceptIds } });
   }
-  saveDb(db);
+  if (created.length > 0) {
+    await dreamspaceConcepts.insertMany(created.map((c) => ({ ...c })));
+  }
+
+  await dreamspaceEvents.updateOne(
+    { id: event.id },
+    {
+      $set: {
+        selectedConceptId: created[0]?.conceptId,
+        updatedAt: new Date().toISOString(),
+      },
+    }
+  );
 
   for (const concept of created) {
-    createInitialVersionIfMissing(concept);
+    await createInitialVersionIfMissing(concept);
   }
 
   return {
@@ -887,9 +886,13 @@ export async function generateThreeDecorConcepts(
   };
 }
 
-export function listConceptsForEvent(eventId: string, userId: string, role: string): DreamspaceConceptDoc[] {
-  const db = getDb();
-  const event = db.dreamspaceEvents.find((e) => e.id === eventId);
+export async function listConceptsForEvent(
+  eventId: string,
+  userId: string,
+  role: string
+): Promise<DreamspaceConceptDoc[]> {
+  const { dreamspaceEvents, dreamspaceConcepts } = await getCollections();
+  const event = await dreamspaceEvents.findOne({ id: eventId }, { projection: { _id: 0 } });
   if (!event || (event.ownerId !== userId && role !== 'admin')) {
     throw new Error('DreamSpace event not found.');
   }
@@ -901,53 +904,62 @@ export function listConceptsForEvent(eventId: string, userId: string, role: stri
     lighting_overall: new Set<string>(),
   };
 
-  return db.dreamspaceConcepts
-    .filter((c) => c.dreamspaceEventId === eventId)
-    .sort((a, b) => a.orderIndex - b.orderIndex)
-    .map((concept) => {
-      const hydrated = hydrateConceptUrls(concept);
-      const fallback = buildInitialPreviewImages(
-        event,
-        hydrated.orderIndex,
-        hydrated.conceptName,
-        hydrated.themeDescription,
-        usedByArea
-      );
-      const images = { ...hydrated.images };
-      for (const area of AREA_ORDER) {
-        const current = images[area];
-        const isLive = current?.mode === 'live' && Boolean(current?.url);
-        const isCustomDemoEdit =
-          current?.mode === 'demo' &&
-          Boolean(current?.labelText?.includes('Custom area edit')) &&
-          Boolean(current?.url);
-        if (!isLive && !isCustomDemoEdit) {
-          images[area] = fallback[area];
-        } else if (current?.url) {
-          usedByArea[area].add(current.url);
-        }
+  const concepts = await dreamspaceConcepts
+    .find({ dreamspaceEventId: eventId }, { projection: { _id: 0 } })
+    .sort({ orderIndex: 1 })
+    .toArray();
+
+  return concepts.map((concept) => {
+    const hydrated = hydrateConceptUrls(concept);
+    const fallback = buildInitialPreviewImages(
+      event,
+      hydrated.orderIndex,
+      hydrated.conceptName,
+      hydrated.themeDescription,
+      usedByArea
+    );
+    const images = { ...hydrated.images };
+    for (const area of AREA_ORDER) {
+      const current = images[area];
+      const isLive = current?.mode === 'live' && Boolean(current?.url);
+      const isCustomDemoEdit =
+        current?.mode === 'demo' &&
+        Boolean(current?.labelText?.includes('Custom area edit')) &&
+        Boolean(current?.url);
+      if (!isLive && !isCustomDemoEdit) {
+        images[area] = fallback[area];
+      } else if (current?.url) {
+        usedByArea[area].add(current.url);
       }
-      return { ...hydrated, images };
-    });
+    }
+    return { ...hydrated, images };
+  });
 }
 
-export function selectConcept(conceptId: string, userId: string, role: string): DreamspaceConceptDoc {
-  const db = getDb();
-  const target = db.dreamspaceConcepts.find((c) => c.conceptId === conceptId);
+export async function selectConcept(
+  conceptId: string,
+  userId: string,
+  role: string
+): Promise<DreamspaceConceptDoc> {
+  const { dreamspaceConcepts, dreamspaceEvents } = await getCollections();
+  const target = await dreamspaceConcepts.findOne({ conceptId }, { projection: { _id: 0 } });
   if (!target || (target.ownerId !== userId && role !== 'admin')) {
     throw new Error('Concept not found.');
   }
-  for (const c of db.dreamspaceConcepts) {
-    if (c.dreamspaceEventId === target.dreamspaceEventId) {
-      c.selected = c.conceptId === conceptId;
-      c.updatedAt = new Date().toISOString();
-    }
-  }
-  const event = db.dreamspaceEvents.find((e) => e.id === target.dreamspaceEventId);
-  if (event) {
-    event.selectedConceptId = conceptId;
-    event.updatedAt = new Date().toISOString();
-  }
-  saveDb(db);
+  const now = new Date().toISOString();
+  await dreamspaceConcepts.updateMany(
+    { dreamspaceEventId: target.dreamspaceEventId },
+    { $set: { selected: false, updatedAt: now } }
+  );
+  await dreamspaceConcepts.updateOne(
+    { conceptId },
+    { $set: { selected: true, updatedAt: now } }
+  );
+  await dreamspaceEvents.updateOne(
+    { id: target.dreamspaceEventId },
+    { $set: { selectedConceptId: conceptId, updatedAt: now } }
+  );
+  target.selected = true;
+  target.updatedAt = now;
   return hydrateConceptUrls(target);
 }

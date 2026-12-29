@@ -5,6 +5,7 @@ import { formatINR } from '../lib/format';
 import { CINEMATIC_REEL_SCENES, EVENT_MEDIA } from '../lib/media';
 import type { EventCategory } from '../lib/types';
 import { CinematicReel } from './CinematicReel';
+import { BrandLogo } from './BrandLogo';
 import { HowItWorksSection } from './HowItWorksSection';
 import { MediaImage } from './MediaImage';
 
@@ -135,12 +136,7 @@ export function LandingPage({ onOpenAuth, onOpenBookEvent }: LandingPageProps) {
       >
         <div className="max-w-7xl mx-auto px-6 h-[72px] flex items-center justify-between gap-8">
           <a href="#home" className="flex items-center gap-2.5 shrink-0 group">
-            <span
-              aria-hidden="true"
-              className="w-8 h-8 rounded-lg bg-[#941C50] border border-[#C59E5B]/60 text-[#FFFCF4] font-display font-bold text-base flex items-center justify-center shrink-0"
-            >
-              E
-            </span>
+            <BrandLogo className="w-8 h-8" variant="badge" />
             <span className="flex flex-col leading-none">
               <span className="font-display text-lg font-bold tracking-tight text-[#FFFCF4] whitespace-nowrap">
                 ENE-Repeat
@@ -443,24 +439,7 @@ export function LandingPage({ onOpenAuth, onOpenBookEvent }: LandingPageProps) {
 
         {/* Centered Brand Emblem Strip above Footer */}
         <div className="bg-[#FFFFFF] py-12 px-6 flex flex-col items-center justify-center text-center">
-          <svg
-            viewBox="0 0 64 64"
-            aria-hidden="true"
-            className="w-11 h-11 text-[#941C50] mb-3"
-            fill="currentColor"
-          >
-            {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
-              <ellipse
-                key={angle}
-                cx="32"
-                cy="14"
-                rx="4.6"
-                ry="10"
-                transform={`rotate(${angle} 32 32)`}
-              />
-            ))}
-            <circle cx="32" cy="32" r="4.2" fill="#C59E5B" />
-          </svg>
+          <BrandLogo className="w-14 h-14 mb-3" variant="plain" />
           <p className="font-display text-xl sm:text-2xl font-semibold text-[#941C50] tracking-tight">
             ENE-Repeat
           </p>
